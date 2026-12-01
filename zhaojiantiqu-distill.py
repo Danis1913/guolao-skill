@@ -1,76 +1,94 @@
+#!/usr/bin/env python3
 import json
 import os
 import re
 import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from urllib import error, request
 
-INPUT_FILE = Path("articles_clean.jsonl")
-OUTPUT_LOG = Path("master_log.jsonl")
-FAILED_LOG = Path("failed_batches.jsonl")
-SKILL_FILE = Path("SKILL.md")
+INPUT_PATH = Path("articles_clean.jsonl")
+LOG_PATH = Path("master_log.jsonl")
+SKILL_PATH = Path("SKILL.md")
+RULES_DIR = Path("rules")
+TRACK_A_PATH = RULES_DIR / "track_a_macro_market.md"
+TRACK_B_PATH = RULES_DIR / "track_b_personal.md"
+CASES_PATH = Path("cases_index.jsonl")
 
-BATCH_SIZE = 2
+BATCH_SIZE = 5
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 MAX_ARTICLES_ENV = "MAX_ARTICLES"
-MODEL_ENV = "GEMINI_MODEL"
-DEFAULT_MODEL = "gemini-3.8-flash"
 
-CORE_DOMAINS = [
-    "Personal Natal Chart",
-    "Macro Politics & Economy",
-    "Equities, Indices & Futures",
-]
+SYSTEM_INSTRUCTION = """你是一位精通七政四余（果老星宗）、世俗占星与金融周期择时的资深知识蒸馏专家。
+请完整精读输入的每篇文章全文，过滤寒暄与空泛铺垫，将所有可复用的占星/命理推断法则与实战案例提炼为严格的结构化 JSON。
 
-SYSTEM_INSTRUCTION = """You are a domain extraction engine distilling structured rules from source articles.
-Keep all code, identifiers, JSON keys, logs, domain tags, and explanations strictly in English.
-Only use these exact domain tags: "Personal Natal Chart", "Macro Politics & Economy", "Equities, Indices & Futures".
-Return strictly valid JSON with keys:
-- "records": list of objects, each having "url", "title", "pub_date", "domains" (subset of ["Personal Natal Chart", "Macro Politics & Economy", "Equities, Indices & Futures"]), "rules" (list of concise English rule strings), and "gaps" (list of missing context/ambiguity strings in English).
-"""
+必须遵守以下规则：
+1. 全部使用简体中文输出，保留原著核心星曜、宫位、度数、四余（罗计孛气）、神煞、化曜与限运术语。
+2. 严格双轨分类（track）：
+   - "Track A"：宏观局势、政经事件、天象气候、股市大盘、指数期货、板块轮动与金融择时。
+   - "Track B"：个人本命格局、宫主星飞化、四余克应、大限/小限/流年/流月推运与个人事项应期。
+3. 每条法则必须拆解为完整的【五元组】，缺一不可：
+   - track: "Track A" 或 "Track B"
+   - domain: 从 ["宏观局势与政经", "金融市场与交易择时", "个人本命与格局", "个人行限与流年应期"] 中选其一
+   - trigger: 具体触发星象（星曜、宫位、度数、相位、四余、流年或大限引动）
+   - preconditions: 生效前提条件（庙旺落陷、昼夜生、生克制化、原局与流年配合等；若无特殊限定写"通用/无特殊前置限制"）
+   - judgment: 核心断语（具体吉凶、走势方向、事件性质）
+   - timing_and_invalidation: 应期时间窗与失效/证伪边界（何时应验、出现何种反向星象或条件时失效）
+4. 若文中包含具体的历史天象复盘或个人命盘实战案例，提取至 case_studies（无案例则返回空数组 []）。
 
-
-def get_validated_api_key() -> str:
-    raw_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not raw_key:
-        raise RuntimeError("Missing GEMINI_API_KEY environment variable.")
-    if any(ord(ch) >= 128 for ch in raw_key):
-        raise RuntimeError(
-            "GEMINI_API_KEY contains non-ASCII characters. Set a pure ASCII key from Google AI Studio."
-        )
-    lowered = raw_key.lower()
-    placeholders = {
-        "your_real_gemini_api_key",
-        "aiza...",
-        "your_api_key",
-        "api_key",
-        "paste_your_key_here",
+严格返回如下 JSON 格式（不要输出任何额外解释）：
+{
+  "articles": [
+    {
+      "url": "原文章url",
+      "title": "原文章标题",
+      "structured_rules": [
+        {
+          "track": "Track A 或 Track B",
+          "domain": "所属领域",
+          "trigger": "触发星象",
+          "preconditions": "生效前提",
+          "judgment": "核心断语",
+          "timing_and_invalidation": "应期与失效边界"
+        }
+      ],
+      "case_studies": [
+        {
+          "track": "Track A 或 Track B",
+          "title": "案例简题",
+          "chart_factors": "盘面与天象要素",
+          "outcome": "实际应验结果",
+          "key_rule": "印证的核心法则"
+        }
+      ]
     }
-    if lowered in placeholders or "..." in raw_key:
-        raise RuntimeError(
-            f"GEMINI_API_KEY looks like a placeholder ({raw_key!r}). Export your real Google AI Studio key first."
-        )
-    return raw_key
+  ]
+}"""
 
 
 def load_processed_urls(log_path: Path) -> set[str]:
-    seen: set[str] = set()
+    processed: set[str] = set()
     if not log_path.exists():
-        return seen
+        return processed
     with log_path.open("r", encoding="utf-8") as handle:
         for line in handle:
             line = line.strip()
             if not line:
                 continue
             try:
-                row = json.loads(line)
+                rec = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            for rec in row.get("records") or []:
-                url = str(rec.get("url") or "").strip()
-                if url:
-                    seen.add(url)
-    return seen
+            if rec.get("status") == "error":
+                continue
+            if rec.get("url"):
+                processed.add(str(rec["url"]).strip())
+            for item in rec.get("results", []):
+                if isinstance(item, dict) and item.get("url"):
+                    processed.add(str(item["url"]).strip())
+    return processed
 
 
 def load_articles(path: Path, processed_urls: set[str]) -> list[dict[str, Any]]:
@@ -86,12 +104,10 @@ def load_articles(path: Path, processed_urls: set[str]) -> list[dict[str, Any]]:
                 item = json.loads(line)
             except json.JSONDecodeError as exc:
                 raise ValueError(f"Invalid JSON at {path}:{line_no}: {exc}") from exc
-
             url = str(item.get("url") or "").strip()
             if url and url in processed_urls:
                 continue
             articles.append(item)
-
     limit_str = os.environ.get(MAX_ARTICLES_ENV, "").strip()
     if limit_str:
         limit = int(limit_str)
@@ -100,152 +116,260 @@ def load_articles(path: Path, processed_urls: set[str]) -> list[dict[str, Any]]:
     return articles
 
 
-def call_gemini(api_key: str, model: str, batch: list[dict[str, Any]]) -> dict[str, Any]:
-    endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+def call_gemini(batch: list[dict[str, Any]], model: str, api_key: str) -> dict[str, Any]:
     compact_batch = [
         {
-            "url": item.get("url", ""),
-            "pub_date": item.get("pub_date") or item.get("date") or "",
-            "title": item.get("title", ""),
-            "content": str(item.get("content") or item.get("text") or "")[:4000],
+            "url": str(item.get("url") or "").strip(),
+            "title": str(item.get("title") or "").strip(),
+            "date": str(item.get("date") or "").strip(),
+            "content": str(item.get("content") or item.get("text") or ""),
         }
         for item in batch
     ]
+    user_prompt = (
+        f"请完整精读以下 {len(compact_batch)} 篇文章全文，按系统要求提炼双轨五元组规则与实战案例：\n\n"
+        + json.dumps(compact_batch, ensure_ascii=False)
+    )
+    endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
     payload = {
-        "system_instruction": {"parts": [{"text": SYSTEM_INSTRUCTION}]},
-        "contents": [
-            {
-                "role": "user",
-                "parts": [
-                    {
-                        "text": "Extract structured records from this batch:\n"
-                        + json.dumps(compact_batch, ensure_ascii=False)
-                    }
-                ],
-            }
-        ],
+        "systemInstruction": {"parts": [{"text": SYSTEM_INSTRUCTION}]},
+        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
         "generationConfig": {
             "temperature": 0.2,
             "responseMimeType": "application/json",
         },
     }
-    body_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    req = request.Request(
-        endpoint,
-        data=body_bytes,
-        headers={"Content-Type": "application/json; charset=utf-8"},
-        method="POST",
-    )
-    try:
-        with request.urlopen(req, timeout=60) as resp:
-            raw_resp = resp.read().decode("utf-8")
-    except error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"Gemini HTTP {exc.code}: {detail}") from exc
-    except error.URLError as exc:
-        raise RuntimeError(f"Network error calling Gemini API: {exc.reason}") from exc
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
 
-    parsed = json.loads(raw_resp)
-    candidates = parsed.get("candidates") or []
-    if not candidates:
-        raise RuntimeError(f"Empty candidates in Gemini response: {raw_resp[:500]}")
-    parts = ((candidates[0].get("content") or {}).get("parts")) or []
-    text_out = "".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip()
-    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", text_out, flags=re.MULTILINE).strip()
-    return json.loads(cleaned)
-
-
-def append_jsonl(path: Path, payload: dict[str, Any]) -> None:
-    with path.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    last_err: Exception | None = None
+    for attempt in range(1, 4):
+        req = urllib.request.Request(
+            endpoint,
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=180) as resp:
+                raw = resp.read().decode("utf-8")
+            parsed = json.loads(raw)
+            text = parsed["candidates"][0]["content"]["parts"][0]["text"].strip()
+            text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
+            return json.loads(text)
+        except (urllib.error.HTTPError, urllib.error.URLError, KeyError, IndexError, json.JSONDecodeError) as exc:
+            last_err = exc
+            if attempt < 3:
+                time.sleep(5 * attempt)
+    raise RuntimeError(f"Gemini call failed after 3 attempts: {last_err}")
 
 
 def compile_skill_md(log_path: Path, skill_path: Path) -> None:
-    records_by_key: dict[str, dict[str, Any]] = {}
+    RULES_DIR.mkdir(parents=True, exist_ok=True)
+    by_url: dict[str, dict[str, Any]] = {}
     if log_path.exists():
         with log_path.open("r", encoding="utf-8") as handle:
             for line in handle:
                 line = line.strip()
                 if not line:
                     continue
-                row = json.loads(line)
-                batch_records = row.get("records") if isinstance(row.get("records"), list) else [row]
-                for rec in batch_records:
-                    if not isinstance(rec, dict) or "rules" not in rec:
-                        continue
-                    dedup_key = str(rec.get("url") or rec.get("title") or len(records_by_key))
-                    records_by_key[dedup_key] = rec
+                try:
+                    rec = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if rec.get("status") == "error":
+                    continue
+                if rec.get("url"):
+                    by_url[str(rec["url"]).strip()] = rec
+                for item in rec.get("results", []):
+                    if isinstance(item, dict) and item.get("url"):
+                        by_url[str(item["url"]).strip()] = item
 
-    records = list(records_by_key.values())
-    lines = [
-        "# Distilled Skill Reference",
+    track_a_groups: dict[str, list[dict[str, Any]]] = {
+        "宏观局势与政经": [],
+        "金融市场与交易择时": [],
+    }
+    track_b_groups: dict[str, list[dict[str, Any]]] = {
+        "个人本命与格局": [],
+        "个人行限与流年应期": [],
+    }
+    legacy_rules: list[tuple[str, str, str]] = []
+    cases_dedup: dict[str, dict[str, Any]] = {}
+
+    for url, item in by_url.items():
+        title = str(item.get("title") or url).strip()
+        s_rules = item.get("structured_rules") or []
+        if s_rules:
+            for r in s_rules:
+                if not isinstance(r, dict):
+                    continue
+                entry = {**r, "_title": title, "_url": url}
+                track = str(r.get("track") or "")
+                domain = str(r.get("domain") or "")
+                if "Track A" in track or domain in track_a_groups:
+                    target = domain if domain in track_a_groups else "宏观局势与政经"
+                    track_a_groups[target].append(entry)
+                else:
+                    target = domain if domain in track_b_groups else "个人本命与格局"
+                    track_b_groups[target].append(entry)
+        else:
+            for raw_r in item.get("rules", []):
+                if isinstance(raw_r, str) and raw_r.strip():
+                    legacy_rules.append((title, url, raw_r.strip()))
+
+        for c in item.get("case_studies") or []:
+            if not isinstance(c, dict):
+                continue
+            c_title = str(c.get("title") or "").strip()
+            key = f"{url}::{c_title}"
+            cases_dedup[key] = {
+                "url": url,
+                "article_title": title,
+                "track": c.get("track", ""),
+                "title": c_title,
+                "chart_factors": c.get("chart_factors", ""),
+                "outcome": c.get("outcome", ""),
+                "key_rule": c.get("key_rule", ""),
+            }
+
+    def render_track_md(header: str, desc: str, groups: dict[str, list[dict[str, Any]]]) -> str:
+        lines = [f"# {header}", "", f"> {desc}", ""]
+        for dom, items in groups.items():
+            lines.append(f"## {dom}（共 {len(items)} 条）")
+            lines.append("")
+            if not items:
+                lines.append("- *暂无新增条目*")
+                lines.append("")
+                continue
+            for idx, r in enumerate(items, start=1):
+                lines.append(f"{idx}. **【触发星象】** {r.get('trigger', '')}")
+                lines.append(f"   - **生效前提**：{r.get('preconditions', '通用')}")
+                lines.append(f"   - **核心断语**：{r.get('judgment', '')}")
+                lines.append(f"   - **应期与失效边界**：{r.get('timing_and_invalidation', '')}")
+                lines.append(f"   - *来源*：[{r['_title']}]({r['_url']})")
+            lines.append("")
+        return "\n".join(lines)
+
+    TRACK_A_PATH.write_text(
+        render_track_md(
+            "Track A｜宏观事件与金融周期规则库",
+            "专用于未来政经大事、天象周期、股市大盘与板块择时推演。",
+            track_a_groups,
+        ),
+        encoding="utf-8",
+    )
+    TRACK_B_PATH.write_text(
+        render_track_md(
+            "Track B｜个人命盘格局与流年推运规则库",
+            "专用于个人本命体用判定、宫主星飞化、四余克应及大限/流年应期预测。",
+            track_b_groups,
+        ),
+        encoding="utf-8",
+    )
+    with CASES_PATH.open("w", encoding="utf-8") as cf:
+        for case_obj in cases_dedup.values():
+            cf.write(json.dumps(case_obj, ensure_ascii=False) + "\n")
+
+    a_count = sum(len(v) for v in track_a_groups.values())
+    b_count = sum(len(v) for v in track_b_groups.values())
+    now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+    master_lines = [
+        "# 果老星宗与世俗金融占星推理总纲 (SKILL)",
         "",
-        f"Total distilled records: {len(records)}",
+        f"- **最后编译时间**：{now_str}",
+        f"- **已蒸馏文章总数**：{len(by_url)} 篇",
+        f"- **Track A（宏观与金融周期）五元组规则**：{a_count} 条 → 详见 `rules/track_a_macro_market.md`",
+        f"- **Track B（个人命盘与流年推运）五元组规则**：{b_count} 条 → 详见 `rules/track_b_personal.md`",
+        f"- **历史与命盘实战案例库**：{len(cases_dedup)} 例 → 详见 `cases_index.jsonl`",
+        f"- **早期过渡扁平规则（待归并）**：{len(legacy_rules)} 条",
+        "",
+        "## 一、 双轨隔离与调用协议（Reasoning SOP）",
+        "",
+        "1. **预测未来宏观事件 / 市场走势时**：仅检索 `rules/track_a_macro_market.md` 与 `cases_index.jsonl` 中的 Track A 案例，严禁混入个人命盘断语。",
+        "   - 步骤：① 排布目标时段慢行星相位、交食点与逆行停滞点 → ② 匹配触发星象与生效前提 → ③ 寻找 ≥2 组独立星象共振点 → ④ 输出基准情景、关键变盘时间窗与证伪失效边界。",
+        "2. **预测个人本命格局 / 流年运势时**：仅检索 `rules/track_b_personal.md` 与 `cases_index.jsonl` 中的 Track B 案例。",
+        "   - 步骤：① 先定原局体用（命度、命主星、财官宫主庙旺陷与昼夜生）定格局高低 → ② 查当前大限、小限与流年引动 → ③ 叠合流月流日锁应期 → ④ 核对失效前提。",
+        "",
+        "## 二、 冲突裁决优先级",
+        "",
+        "1. **先分体用，后看生克**：原局星曜无力或落陷受克时，流年吉星引动仅主阶段性小利，不可作大格局断。",
+        "2. **前提优先于结论**：任何规则必须先核验【生效前提】（昼夜生、庙旺陷、四余顺逆），前提不符则直接跳过该条断语。",
+        "3. **多星共振优先于孤证**：单一相位仅作参考，多星同聚或三方四正交会引动方定实质应期。",
         "",
     ]
-    for domain in CORE_DOMAINS:
-        matched = [r for r in records if domain in (r.get("domains") or [])]
-        lines.append(f"## Domain: {domain}")
-        lines.append("")
-        if not matched:
-            lines.append("- No rules extracted for this domain yet.")
-            lines.append("")
-            continue
-        for rec in matched:
-            title = rec.get("title") or "Untitled"
-            lines.append(f"### {title}")
-            for rule in rec.get("rules") or []:
-                lines.append(f"- Rule: {rule}")
-            for gap in rec.get("gaps") or []:
-                lines.append(f"- Gap: {gap}")
-            lines.append("")
+    if legacy_rules:
+        master_lines.append("## 三、 早期批次原始规则索引（兼容保留）")
+        master_lines.append("")
+        for title, url, r_text in legacy_rules:
+            master_lines.append(f"- {r_text}（[{title}]({url})）")
+        master_lines.append("")
 
-    skill_path.write_text("\n".join(lines).strip() + "\n", encoding="utf-8")
+    skill_path.write_text("\n".join(master_lines), encoding="utf-8")
 
 
 def main() -> None:
-    api_key = get_validated_api_key()
-    model = os.environ.get(MODEL_ENV, DEFAULT_MODEL).strip() or DEFAULT_MODEL
-    processed_urls = load_processed_urls(OUTPUT_LOG)
-    articles = load_articles(INPUT_FILE, processed_urls)
+    api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
+    if not api_key:
+        raise RuntimeError("Missing GEMINI_API_KEY in environment.")
+    model = os.environ.get("GEMINI_MODEL", "").strip() or DEFAULT_MODEL
 
+    processed_urls = load_processed_urls(LOG_PATH)
+    articles = load_articles(INPUT_PATH, processed_urls)
     if not articles:
-        print("No new articles to distill. Compiling existing records...")
-        compile_skill_md(OUTPUT_LOG, SKILL_FILE)
-        print(f"=== Compiled modular skill: {SKILL_FILE} ===")
+        compile_skill_md(LOG_PATH, SKILL_PATH)
+        print(f"No new articles to distill. Compiled modular skill: {SKILL_PATH}")
         return
 
-    if FAILED_LOG.exists():
-        FAILED_LOG.unlink()
-
     total_batches = (len(articles) + BATCH_SIZE - 1) // BATCH_SIZE
-    for idx in range(total_batches):
-        batch_num = idx + 1
-        batch = articles[idx * BATCH_SIZE : (idx + 1) * BATCH_SIZE]
+    for batch_idx in range(total_batches):
+        batch = articles[batch_idx * BATCH_SIZE : (batch_idx + 1) * BATCH_SIZE]
+        batch_num = batch_idx + 1
         try:
-            result = call_gemini(api_key, model, batch)
-            append_jsonl(
-                OUTPUT_LOG,
-                {
-                    "batch": batch_num,
-                    "timestamp": int(time.time()),
-                    "records": result.get("records", []),
-                },
-            )
+            res = call_gemini(batch, model=model, api_key=api_key)
+            returned = res.get("articles") if isinstance(res, dict) else []
+            by_ret_url = {
+                str(x.get("url") or "").strip(): x
+                for x in (returned or [])
+                if isinstance(x, dict) and x.get("url")
+            }
+            merged_results: list[dict[str, Any]] = []
+            for idx, src in enumerate(batch):
+                u = str(src.get("url") or "").strip()
+                t = str(src.get("title") or "").strip()
+                matched = by_ret_url.get(u)
+                if matched is None and isinstance(returned, list) and idx < len(returned) and isinstance(returned[idx], dict):
+                    matched = returned[idx]
+                matched = matched or {}
+                merged_results.append(
+                    {
+                        "url": u,
+                        "title": t or str(matched.get("title") or "").strip(),
+                        "structured_rules": matched.get("structured_rules") or [],
+                        "case_studies": matched.get("case_studies") or [],
+                    }
+                )
+            record = {
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "model": model,
+                "batch": f"{batch_num}/{total_batches}",
+                "results": merged_results,
+            }
+            with LOG_PATH.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
             print(f"[Batch {batch_num}/{total_batches} OK] Distilled {len(batch)} articles.")
         except Exception as exc:
-            append_jsonl(
-                FAILED_LOG,
-                {
-                    "batch": batch_num,
-                    "timestamp": int(time.time()),
-                    "error": str(exc),
-                },
-            )
-            print(f"[Batch {batch_num}/{total_batches} FAILED] {exc}")
+            err_rec = {
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "status": "error",
+                "batch": f"{batch_num}/{total_batches}",
+                "error": str(exc),
+            }
+            with LOG_PATH.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(err_rec, ensure_ascii=False) + "\n")
+            print(f"[Batch {batch_num}/{total_batches} ERR] {exc}")
 
-    compile_skill_md(OUTPUT_LOG, SKILL_FILE)
-    print(f"=== Compiled modular skill: {SKILL_FILE} ===")
+    compile_skill_md(LOG_PATH, SKILL_PATH)
+    print(f"=== Compiled modular skill: {SKILL_PATH} ===")
 
 
 if __name__ == "__main__":
