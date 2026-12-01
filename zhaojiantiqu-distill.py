@@ -36,18 +36,44 @@ def get_validated_api_key() -> str:
         raise RuntimeError("Missing GEMINI_API_KEY environment variable.")
     if any(ord(ch) >= 128 for ch in raw_key):
         raise RuntimeError(
-            "GEMINI_API_KEY contains non-ASCII characters (likely non-English text or a placeholder). "
-            "Set a pure ASCII key from Google AI Studio."
+            "GEMINI_API_KEY contains non-ASCII characters. Set a pure ASCII key from Google AI Studio."
         )
     lowered = raw_key.lower()
-    if lowered in {"your_real_gemini_api_key", "aiza...", "your_api_key", "api_key"} or "..." in raw_key:
+    placeholders = {
+        "your_real_gemini_api_key",
+        "aiza...",
+        "your_api_key",
+        "api_key",
+        "paste_your_key_here",
+    }
+    if lowered in placeholders or "..." in raw_key:
         raise RuntimeError(
             f"GEMINI_API_KEY looks like a placeholder ({raw_key!r}). Export your real Google AI Studio key first."
         )
     return raw_key
 
 
-def load_articles(path: Path) -> list[dict[str, Any]]:
+def load_processed_urls(log_path: Path) -> set[str]:
+    seen: set[str] = set()
+    if not log_path.exists():
+        return seen
+    with log_path.open("r", encoding="utf-8") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            for rec in row.get("records") or []:
+                url = str(rec.get("url") or "").strip()
+                if url:
+                    seen.add(url)
+    return seen
+
+
+def load_articles(path: Path, processed_urls: set[str]) -> list[dict[str, Any]]:
     if not path.exists():
         raise FileNotFoundError(f"Input file not found: {path}")
     articles: list[dict[str, Any]] = []
@@ -57,9 +83,14 @@ def load_articles(path: Path) -> list[dict[str, Any]]:
             if not line:
                 continue
             try:
-                articles.append(json.loads(line))
+                item = json.loads(line)
             except json.JSONDecodeError as exc:
                 raise ValueError(f"Invalid JSON at {path}:{line_no}: {exc}") from exc
+
+            url = str(item.get("url") or "").strip()
+            if url and url in processed_urls:
+                continue
+            articles.append(item)
 
     limit_str = os.environ.get(MAX_ARTICLES_ENV, "").strip()
     if limit_str:
@@ -74,9 +105,9 @@ def call_gemini(api_key: str, model: str, batch: list[dict[str, Any]]) -> dict[s
     compact_batch = [
         {
             "url": item.get("url", ""),
-            "pub_date": item.get("pub_date", ""),
+            "pub_date": item.get("pub_date") or item.get("date") or "",
             "title": item.get("title", ""),
-            "content": str(item.get("content", ""))[:4000],
+            "content": str(item.get("content") or item.get("text") or "")[:4000],
         }
         for item in batch
     ]
@@ -130,7 +161,7 @@ def append_jsonl(path: Path, payload: dict[str, Any]) -> None:
 
 
 def compile_skill_md(log_path: Path, skill_path: Path) -> None:
-    records: list[dict[str, Any]] = []
+    records_by_key: dict[str, dict[str, Any]] = {}
     if log_path.exists():
         with log_path.open("r", encoding="utf-8") as handle:
             for line in handle:
@@ -138,11 +169,14 @@ def compile_skill_md(log_path: Path, skill_path: Path) -> None:
                 if not line:
                     continue
                 row = json.loads(line)
-                if isinstance(row.get("records"), list):
-                    records.extend(row["records"])
-                elif "rules" in row:
-                    records.append(row)
+                batch_records = row.get("records") if isinstance(row.get("records"), list) else [row]
+                for rec in batch_records:
+                    if not isinstance(rec, dict) or "rules" not in rec:
+                        continue
+                    dedup_key = str(rec.get("url") or rec.get("title") or len(records_by_key))
+                    records_by_key[dedup_key] = rec
 
+    records = list(records_by_key.values())
     lines = [
         "# Distilled Skill Reference",
         "",
@@ -172,7 +206,14 @@ def compile_skill_md(log_path: Path, skill_path: Path) -> None:
 def main() -> None:
     api_key = get_validated_api_key()
     model = os.environ.get(MODEL_ENV, DEFAULT_MODEL).strip() or DEFAULT_MODEL
-    articles = load_articles(INPUT_FILE)
+    processed_urls = load_processed_urls(OUTPUT_LOG)
+    articles = load_articles(INPUT_FILE, processed_urls)
+
+    if not articles:
+        print("No new articles to distill. Compiling existing records...")
+        compile_skill_md(OUTPUT_LOG, SKILL_FILE)
+        print(f"=== Compiled modular skill: {SKILL_FILE} ===")
+        return
 
     if FAILED_LOG.exists():
         FAILED_LOG.unlink()
