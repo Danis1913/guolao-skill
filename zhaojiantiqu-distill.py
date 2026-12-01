@@ -16,13 +16,17 @@ MAX_ARTICLES_ENV = "MAX_ARTICLES"
 MODEL_ENV = "GEMINI_MODEL"
 DEFAULT_MODEL = "gemini-2.5-flash"
 
-CORE_DOMAINS = ["个人星盘", "宏观政治经济", "股指股票期货"]
+CORE_DOMAINS = [
+    "Personal Natal Chart",
+    "Macro Politics & Economy",
+    "Equities, Indices & Futures",
+]
 
 SYSTEM_INSTRUCTION = """You are a domain extraction engine distilling structured rules from source articles.
-Keep all code, identifiers, JSON keys, logs, and explanations in English.
-Only use exact Chinese domain tags when strictly required: "个人星盘", "宏观政治经济", "股指股票期货".
+Keep all code, identifiers, JSON keys, logs, domain tags, and explanations strictly in English.
+Only use these exact domain tags: "Personal Natal Chart", "Macro Politics & Economy", "Equities, Indices & Futures".
 Return strictly valid JSON with keys:
-- "records": list of objects, each having "url", "title", "pub_date", "domains" (subset of ["个人星盘", "宏观政治经济", "股指股票期货"]), "rules" (list of concise English rule strings), and "gaps" (list of missing context/ambiguity strings in English).
+- "records": list of objects, each having "url", "title", "pub_date", "domains" (subset of ["Personal Natal Chart", "Macro Politics & Economy", "Equities, Indices & Futures"]), "rules" (list of concise English rule strings), and "gaps" (list of missing context/ambiguity strings in English).
 """
 
 
@@ -32,7 +36,7 @@ def get_validated_api_key() -> str:
         raise RuntimeError("Missing GEMINI_API_KEY environment variable.")
     if any(ord(ch) >= 128 for ch in raw_key):
         raise RuntimeError(
-            "GEMINI_API_KEY contains non-ASCII characters (likely Chinese text or a placeholder). "
+            "GEMINI_API_KEY contains non-ASCII characters (likely non-English text or a placeholder). "
             "Set a pure ASCII key from Google AI Studio."
         )
     lowered = raw_key.lower()
