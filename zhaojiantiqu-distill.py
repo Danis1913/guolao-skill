@@ -14,7 +14,7 @@ SKILL_FILE = Path("SKILL.md")
 BATCH_SIZE = 2
 MAX_ARTICLES_ENV = "MAX_ARTICLES"
 MODEL_ENV = "GEMINI_MODEL"
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.8-flash"
 
 CORE_DOMAINS = [
     "Personal Natal Chart",
