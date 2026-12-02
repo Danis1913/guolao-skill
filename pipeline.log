@@ -1,0 +1,390 @@
+nohup: ignoring input
+[Batch 1/9 OK] Distilled 5 articles.
+[Batch 2/9 OK] Distilled 5 articles.
+[Batch 3/9 OK] Distilled 5 articles.
+[Batch 4/9 OK] Distilled 5 articles.
+[Batch 5/9 OK] Distilled 5 articles.
+[Batch 6/9 OK] Distilled 5 articles.
+[Batch 7/9 OK] Distilled 5 articles.
+[Batch 8/9 OK] Distilled 5 articles.
+[Batch 9/9 OK] Distilled 3 articles.
+=== Compiled modular skill: SKILL.md ===
+[main 9fde224] chore: auto crawl & distill sync
+ 10 files changed, 1016 insertions(+), 303 deletions(-)
+ create mode 100755 auto_pipeline.sh
+ create mode 100644 cases_index.jsonl
+ create mode 100644 excluded_log.jsonl
+ create mode 100644 rules/track_a_macro_market.md
+ create mode 100644 rules/track_b_personal.md
+To https://github.com/Danis1913/guolao-skill
+   fd99e05..9fde224  main -> main
+[22:33:25] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 11599
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 9456336] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   9fde224..9456336  main -> main
+[22:35:26] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 11599
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 6d043f8] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   9456336..6d043f8  main -> main
+[22:37:28] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 11599
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 7ba0188] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   6d043f8..7ba0188  main -> main
+[22:39:30] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 11599
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 45831d6] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   7ba0188..45831d6  main -> main
+[22:41:31] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 11599
+No new articles to distill. Compiled modular skill: SKILL.md
+[main e24945f] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   45831d6..e24945f  main -> main
+[22:43:33] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 11599
+No new articles to distill. Compiled modular skill: SKILL.md
+[main d49cb37] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   e24945f..d49cb37  main -> main
+[22:45:35] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 11599
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 81e0907] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   d49cb37..81e0907  main -> main
+[22:47:37] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 11599
+No new articles to distill. Compiled modular skill: SKILL.md
+[main b4a6c82] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   81e0907..b4a6c82  main -> main
+[22:49:38] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 11599
+No new articles to distill. Compiled modular skill: SKILL.md
+[main e9cc17b] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   b4a6c82..e9cc17b  main -> main
+[22:51:41] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 11599
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 7b2d44b] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   e9cc17b..7b2d44b  main -> main
+[22:53:43] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 11599
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 068a6eb] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   7b2d44b..068a6eb  main -> main
+[22:55:45] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 11599
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 68c8b8a] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   068a6eb..68c8b8a  main -> main
+[22:57:46] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 75871
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 523c3c6] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   68c8b8a..523c3c6  main -> main
+[22:59:48] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 75871
+No new articles to distill. Compiled modular skill: SKILL.md
+[main fe3cef3] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   523c3c6..fe3cef3  main -> main
+[23:01:50] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 77661
+No new articles to distill. Compiled modular skill: SKILL.md
+[main ccc0aeb] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   fe3cef3..ccc0aeb  main -> main
+[23:03:52] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 77661
+No new articles to distill. Compiled modular skill: SKILL.md
+[main ea79539] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   ccc0aeb..ea79539  main -> main
+[23:05:54] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 77661
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 0c00701] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   ea79539..0c00701  main -> main
+[23:07:56] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 77661
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 84143f5] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   0c00701..84143f5  main -> main
+[23:09:58] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 77661
+No new articles to distill. Compiled modular skill: SKILL.md
+[main c41f821] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   84143f5..c41f821  main -> main
+[23:11:59] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 77661
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 7c4b4d6] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   c41f821..7c4b4d6  main -> main
+[23:14:01] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 77661
+No new articles to distill. Compiled modular skill: SKILL.md
+[main e664dcc] chore: auto crawl & distill sync
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   7c4b4d6..e664dcc  main -> main
+[23:16:03] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 84668
+No new articles to distill. Compiled modular skill: SKILL.md
+[main d73636b] chore: auto crawl & distill sync
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To https://github.com/Danis1913/guolao-skill
+   e664dcc..d73636b  main -> main
+[23:18:04] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 84668
+No new articles to distill. Compiled modular skill: SKILL.md
+[main fbafb4a] chore: auto crawl & distill sync
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To https://github.com/Danis1913/guolao-skill
+   d73636b..fbafb4a  main -> main
+[23:20:06] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 84668
+No new articles to distill. Compiled modular skill: SKILL.md
+[main d6c2f23] chore: auto crawl & distill sync
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To https://github.com/Danis1913/guolao-skill
+   fbafb4a..d6c2f23  main -> main
+[23:22:08] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 84668
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 368ac4a] chore: auto crawl & distill sync
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To https://github.com/Danis1913/guolao-skill
+   d6c2f23..368ac4a  main -> main
+[23:24:09] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 84668
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 238c7b4] chore: auto crawl & distill sync
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To https://github.com/Danis1913/guolao-skill
+   368ac4a..238c7b4  main -> main
+[23:26:11] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 84668
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 2d02a33] chore: auto crawl & distill sync
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To https://github.com/Danis1913/guolao-skill
+   238c7b4..2d02a33  main -> main
+[23:28:13] Crawled: 48 | Distilled batches: 24 | SKILL lines: 21 | Crawler: 84668
+[Batch 1/1 OK] Distilled 3 articles.
+=== Compiled modular skill: SKILL.md ===
+[main 3314e1c] chore: auto crawl & distill sync
+ 6 files changed, 91 insertions(+), 57 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   2d02a33..3314e1c  main -> main
+[23:30:18] Crawled: 51 | Distilled batches: 25 | SKILL lines: 21 | Crawler: 84668
+[Batch 1/3 OK] Distilled 5 articles.
+[Batch 2/3 OK] Distilled 5 articles.
+[Batch 3/3 OK] Distilled 2 articles.
+=== Compiled modular skill: SKILL.md ===
+[main 8fd0e1e] chore: auto crawl & distill sync
+ 8 files changed, 170 insertions(+), 51 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   3314e1c..8fd0e1e  main -> main
+[23:32:47] Crawled: 66 | Distilled batches: 28 | SKILL lines: 21 | Crawler: 84668
+[Batch 1/5 OK] Distilled 5 articles.
+[Batch 2/5 OK] Distilled 5 articles.
+[Batch 3/5 OK] Distilled 5 articles.
+[Batch 4/5 OK] Distilled 5 articles.
+[Batch 5/5 OK] Distilled 2 articles.
+=== Compiled modular skill: SKILL.md ===
+[main d5d6ccb] chore: auto crawl & distill sync
+ 6 files changed, 248 insertions(+), 6 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   8fd0e1e..d5d6ccb  main -> main
+[23:35:12] Crawled: 90 | Distilled batches: 33 | SKILL lines: 21 | Crawler: 84668
+[Batch 1/5 OK] Distilled 5 articles.
+[Batch 2/5 OK] Distilled 5 articles.
+[Batch 3/5 OK] Distilled 5 articles.
+[Batch 4/5 OK] Distilled 5 articles.
+[Batch 5/5 OK] Distilled 2 articles.
+=== Compiled modular skill: SKILL.md ===
+[main 943e440] chore: auto crawl & distill sync
+ 7 files changed, 231 insertions(+), 8 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+   d5d6ccb..943e440  main -> main
+[23:37:36] Crawled: 111 | Distilled batches: 38 | SKILL lines: 21 | Crawler: 84668
+[Batch 1/5 OK] Distilled 5 articles.
+[Batch 2/5 OK] Distilled 5 articles.
+[Batch 3/5 OK] Distilled 5 articles.
+[Batch 4/5 ERR] Gemini call failed after 3 attempts: HTTP Error 503: Service Unavailable
+[Batch 5/5 OK] Distilled 2 articles.
+=== Compiled modular skill: SKILL.md ===
+[main 2e71a96] chore: auto crawl & distill sync
+ 7 files changed, 286 insertions(+), 9 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'https://github.com/Danis1913/guolao-skill'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+[23:41:05] Crawled: 139 | Distilled batches: 43 | SKILL lines: 21 | Crawler: 84668
+[Batch 1/3 OK] Distilled 5 articles.
+[Batch 2/3 OK] Distilled 5 articles.
+[Batch 3/3 OK] Distilled 5 articles.
+=== Compiled modular skill: SKILL.md ===
+[main 9e4732b] chore: auto crawl & distill sync
+ 5 files changed, 148 insertions(+), 9 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'https://github.com/Danis1913/guolao-skill'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+[23:44:01] Crawled: 139 | Distilled batches: 46 | SKILL lines: 21 | Crawler: 97759
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 2e5c29b] chore: auto crawl & distill sync
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To https://github.com/Danis1913/guolao-skill
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'https://github.com/Danis1913/guolao-skill'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+[23:46:02] Crawled: 139 | Distilled batches: 46 | SKILL lines: 21 | Crawler: 97759
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 138026d] chore: auto crawl & distill sync
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To https://github.com/Danis1913/guolao-skill
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'https://github.com/Danis1913/guolao-skill'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+[23:48:03] Crawled: 139 | Distilled batches: 46 | SKILL lines: 21 | Crawler: 97759
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 5bd6311] chore: auto crawl & distill sync
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To https://github.com/Danis1913/guolao-skill
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'https://github.com/Danis1913/guolao-skill'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+[23:50:04] Crawled: 139 | Distilled batches: 46 | SKILL lines: 21 | Crawler: 97759
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 339a500] chore: auto crawl & distill sync
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To https://github.com/Danis1913/guolao-skill
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'https://github.com/Danis1913/guolao-skill'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+[23:52:05] Crawled: 139 | Distilled batches: 46 | SKILL lines: 21 | Crawler: 103351
+No new articles to distill. Compiled modular skill: SKILL.md
+[main d833a6f] chore: auto crawl & distill sync
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To https://github.com/Danis1913/guolao-skill
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'https://github.com/Danis1913/guolao-skill'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+[23:54:06] Crawled: 139 | Distilled batches: 46 | SKILL lines: 21 | Crawler: 103351
+No new articles to distill. Compiled modular skill: SKILL.md
+[main aaa0e3b] chore: auto crawl & distill sync
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To https://github.com/Danis1913/guolao-skill
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'https://github.com/Danis1913/guolao-skill'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+[23:56:07] Crawled: 139 | Distilled batches: 46 | SKILL lines: 21 | Crawler: 103351
+No new articles to distill. Compiled modular skill: SKILL.md
+[main e0534c6] chore: auto crawl & distill sync
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To https://github.com/Danis1913/guolao-skill
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'https://github.com/Danis1913/guolao-skill'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+[23:58:08] Crawled: 139 | Distilled batches: 46 | SKILL lines: 21 | Crawler: 103351
+No new articles to distill. Compiled modular skill: SKILL.md
+[main e88e4df] chore: auto crawl & distill sync
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To https://github.com/Danis1913/guolao-skill
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'https://github.com/Danis1913/guolao-skill'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+[00:00:09] Crawled: 139 | Distilled batches: 46 | SKILL lines: 21 | Crawler: 103351
+No new articles to distill. Compiled modular skill: SKILL.md
+[main d0bb1e1] chore: auto crawl & distill sync
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To https://github.com/Danis1913/guolao-skill
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'https://github.com/Danis1913/guolao-skill'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+[00:02:10] Crawled: 139 | Distilled batches: 46 | SKILL lines: 21 | Crawler: 103351
+No new articles to distill. Compiled modular skill: SKILL.md
+[main 0e0e3bb] chore: auto crawl & distill sync
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To https://github.com/Danis1913/guolao-skill
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'https://github.com/Danis1913/guolao-skill'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+[00:04:11] Crawled: 139 | Distilled batches: 46 | SKILL lines: 21 | Crawler: 103351
+[Batch 1/5 OK] Distilled 5 articles.
+[Batch 2/5 ERR] Gemini call failed after 3 attempts: HTTP Error 429: Too Many Requests
+[Batch 3/5 OK] Distilled 5 articles.
+[Batch 4/5 OK] Distilled 5 articles.
+[Batch 5/5 OK] Distilled 3 articles.
+=== Compiled modular skill: SKILL.md ===
+[main 331e0e2] chore: auto crawl & distill sync
+ 7 files changed, 276 insertions(+), 176 deletions(-)
+To https://github.com/Danis1913/guolao-skill
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'https://github.com/Danis1913/guolao-skill'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+[00:06:54] Crawled: 176 | Distilled batches: 51 | SKILL lines: 21 | Crawler: 103351
