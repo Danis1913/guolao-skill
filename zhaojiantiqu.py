@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Clean full-site Sitemap crawler for guolaoxing.com."""
+"""Clean full-site Sitemap crawler for guolaoxing.com with 3-tier priority."""
 
 import gzip
 import html
@@ -19,6 +19,7 @@ except ImportError:
     BeautifulSoup = None
 
 SITEMAP_INDEX_URL = "https://guolaoxing.com/sitemap_index.xml"
+CATEGORY_SITEMAP_URL = "https://guolaoxing.com/category-sitemap.xml"
 ARTICLES_PATH = Path("articles_clean.jsonl")
 EXCLUDED_PATH = Path("excluded_log.jsonl")
 STATE_PATH = Path("crawler_state.json")
@@ -29,6 +30,16 @@ CRAWL_DELAY = float(os.environ.get("CRAWL_DELAY", "0.6"))
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+
+# Tier 1: Core theory, macro/finance, fengshui/selection, featured & general essays
+T1_CATEGORY_SLUGS = ("djzl", "gsjj", "gzjh", "fszr", "zhbw", "zdtj")
+
+# Tier 2 hints: URLs/slugs that likely point to deeper analysis, lessons, or multi-part studies
+T2_URL_HINTS = (
+    "analysis", "guide", "tutorial", "case", "study", "rule", "rules",
+    "cycle", "market", "chart", "natal", "transit", "fortune", "bazi",
+    "ziwei", "qizheng", "guolao", "fengshui", "lesson", "chapter",
 )
 
 MEMBER_ONLY_PATTERNS = (
@@ -89,7 +100,81 @@ def extract_locs(xml_text: str) -> list[str]:
     return re.findall(r"<loc>\s*(https?://[^<\s]+)\s*</loc>", cleaned)
 
 
-def discover_sitemap_urls() -> list[str]:
+def extract_page_post_urls(page_html: str) -> list[str]:
+    found: list[str] = []
+    seen: set[str] = set()
+    for raw in re.findall(r"""href=["'](https?://guolaoxing\.com/[^"'#\s]+)["']""", page_html, flags=re.I):
+        nu = norm_url(raw)
+        if (
+            nu.startswith("https://guolaoxing.com/")
+            and nu != "https://guolaoxing.com"
+            and "/category/" not in nu
+            and "/tag/" not in nu
+            and "/page/" not in nu
+            and "/author/" not in nu
+            and "/wp-content/" not in nu
+            and not nu.lower().endswith(SKIP_EXTENSIONS)
+            and nu not in seen
+        ):
+            seen.add(nu)
+            found.append(nu)
+    return found
+
+
+def discover_t1_urls() -> list[str]:
+    t1_urls: list[str] = []
+    seen: set[str] = set()
+    try:
+        cat_xml = http_get(CATEGORY_SITEMAP_URL)
+    except Exception as exc:
+        print(f"[T1 WARN] category sitemap unavailable: {exc}", flush=True)
+        return t1_urls
+
+    cat_links = [norm_url(u) for u in extract_locs(cat_xml)]
+    ordered_cats = [
+        c for slug in T1_CATEGORY_SLUGS for c in cat_links if f"/category/{slug}" in c
+    ]
+    for cat_url in ordered_cats:
+        slug = cat_url.rstrip("/").rsplit("/", 1)[-1]
+        cat_count = 0
+        for page_num in range(1, 101):
+            page_url = cat_url if page_num == 1 else f"{cat_url}/page/{page_num}"
+            try:
+                html_txt = http_get(page_url)
+            except urllib.error.HTTPError as exc:
+                if exc.code == 404:
+                    break
+                print(f"[T1 WARN] {page_url}: HTTP {exc.code}", flush=True)
+                break
+            except Exception as exc:
+                print(f"[T1 WARN] {page_url}: {exc}", flush=True)
+                break
+
+            page_posts = extract_page_post_urls(html_txt)
+            new_in_page = 0
+            for pu in page_posts:
+                if pu not in seen:
+                    seen.add(pu)
+                    t1_urls.append(pu)
+                    cat_count += 1
+                    new_in_page += 1
+            if new_in_page == 0:
+                break
+        print(f"[T1] category/{slug} -> +{cat_count} posts (T1 total: {len(t1_urls)})", flush=True)
+    return t1_urls
+
+
+def is_t2_candidate(url: str) -> bool:
+    slug = url.rstrip("/").rsplit("/", 1)[-1].lower()
+    if any(hint in slug for hint in T2_URL_HINTS):
+        return True
+    # Longer descriptive slugs are more likely to be essays/studies than short name entries
+    if len(slug) >= 24 and "-" in slug:
+        return True
+    return False
+
+
+def discover_all_urls() -> list[str]:
     idx_xml = http_get(SITEMAP_INDEX_URL)
     sub_maps = [u for u in extract_locs(idx_xml) if u.lower().endswith(".xml")]
     post_maps = [m for m in sub_maps if "post-sitemap" in m.lower()] or [
@@ -98,7 +183,7 @@ def discover_sitemap_urls() -> list[str]:
     post_maps = sorted(set(post_maps), key=natural_key)
 
     seen: set[str] = set()
-    urls: list[str] = []
+    sitemap_urls: list[str] = []
     for sm in post_maps:
         try:
             xml = http_get(sm)
@@ -115,9 +200,30 @@ def discover_sitemap_urls() -> list[str]:
                 and nu not in seen
             ):
                 seen.add(nu)
-                urls.append(nu)
-        print(f"[Sitemap] {sm.rsplit('/', 1)[-1]} -> cumulative {len(urls)} posts", flush=True)
-    return urls
+                sitemap_urls.append(nu)
+        print(f"[Sitemap] {sm.rsplit('/', 1)[-1]} -> cumulative {len(sitemap_urls)} posts", flush=True)
+
+    t1_urls = discover_t1_urls()
+    t1_set = set(t1_urls)
+
+    t2_urls = [u for u in sitemap_urls if u not in t1_set and is_t2_candidate(u)]
+    t2_set = set(t2_urls)
+
+    t3_urls = [u for u in sitemap_urls if u not in t1_set and u not in t2_set]
+
+    print(
+        f"[Queue Split] T1(Core/Macro/Market/Essays)={len(t1_urls)} | "
+        f"T2(Deep/Study Candidates)={len(t2_urls)} | T3(Remaining/Archive)={len(t3_urls)}",
+        flush=True,
+    )
+
+    merged: list[str] = []
+    merged_seen: set[str] = set()
+    for u in t1_urls + t2_urls + t3_urls:
+        if u not in merged_seen:
+            merged_seen.add(u)
+            merged.append(u)
+    return merged
 
 
 def load_urls_from_jsonl(path: Path) -> set[str]:
@@ -264,7 +370,7 @@ def detect_exclusion_reason(content: str) -> str | None:
 
 def save_state(total_sitemap: int, total_collected: int, total_excluded: int, last_url: str) -> None:
     payload = {
-        "mode": "sitemap",
+        "mode": "sitemap_3tier_priority",
         "total_sitemap_urls": total_sitemap,
         "total_collected": total_collected,
         "total_excluded": total_excluded,
@@ -283,12 +389,12 @@ def main() -> None:
     done_urls = collected_urls | excluded_urls
 
     print(
-        f"[Scraper start] mode=sitemap, target_limit={target_limit or 'ALL'}, "
+        f"[Scraper start] mode=sitemap_3tier_priority, target_limit={target_limit or 'ALL'}, "
         f"already_collected={len(collected_urls)}, already_excluded={len(excluded_urls)}",
         flush=True,
     )
 
-    all_urls = discover_sitemap_urls()
+    all_urls = discover_all_urls()
     todo = [u for u in all_urls if u not in done_urls]
     print(
         f"[Sitemap Ready] total={len(all_urls)} | already_done={len(all_urls) - len(todo)} | remaining={len(todo)}",
