@@ -1,10 +1,10 @@
 # 果老星宗与世俗金融占星推理总纲 (SKILL)
 
-- **最后编译时间**：2026-12-02 01:35 UTC
-- **已蒸馏文章总数**：1355 篇
-- **Track A（宏观与金融周期）五元组规则**：270 条 → 详见 `rules/track_a_macro_market.md`
-- **Track B（个人命盘与流年推运）五元组规则**：2738 条 → 详见 `rules/track_b_personal.md`
-- **历史与命盘实战案例库**：1040 例 → 详见 `cases_index.jsonl`
+- **最后编译时间**：2026-12-02 01:39 UTC
+- **已蒸馏文章总数**：1432 篇
+- **Track A（宏观与金融周期）五元组规则**：271 条 → 详见 `rules/track_a_macro_market.md`
+- **Track B（个人命盘与流年推运）五元组规则**：2908 条 → 详见 `rules/track_b_personal.md`
+- **历史与命盘实战案例库**：1112 例 → 详见 `cases_index.jsonl`
 - **早期过渡扁平规则（待归并）**：0 条
 
 ## 一、 双轨隔离与调用协议（Reasoning SOP）
