@@ -12,8 +12,8 @@ from pydantic import BaseModel, Field
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-MAX_DISTILL_ARTICLES = int(os.getenv("MAX_DISTILL_ARTICLES", "32"))
-BATCH_SIZE = int(os.getenv("BATCH_SIZE", "4"))
+MAX_DISTILL_ARTICLES = int(os.getenv("MAX_DISTILL_ARTICLES", "80"))
+BATCH_SIZE = int(os.getenv("BATCH_SIZE", "8"))
 TIME_BUDGET_SEC = int(os.getenv("DISTILL_TIME_BUDGET_SEC", "900"))
 
 STATE_FILE = Path("crawler_state.json")
@@ -270,10 +270,11 @@ def distill_batch(client: genai.Client, batch: List[dict]) -> BatchDistillRespon
         model=GEMINI_MODEL,
         contents="\n\n".join(parts),
         config=types.GenerateContentConfig(
+            thinking_config=types.ThinkingConfig(thinking_level="minimal"),
+            max_output_tokens=8192,
             system_instruction=SYSTEM_PROMPT,
             response_mime_type="application/json",
             response_schema=BatchDistillResponse,
-            temperature=0.15,
         ),
     )
     return BatchDistillResponse.model_validate_json(resp.text) if resp.text else BatchDistillResponse()
