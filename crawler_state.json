@@ -1,8 +1,8 @@
 {
-  "mode": "sitemap",
-  "total_sitemap_urls": 66270,
-  "total_collected": 733,
-  "total_excluded": 22,
-  "last_url": "https://guolaoxing.com/archives/75719",
-  "updated_at": "2026-12-02T00:47:05.565775+00:00"
+  "mode": "sitemap_3tier_priority",
+  "total_sitemap_urls": 66344,
+  "total_collected": 800,
+  "total_excluded": 26,
+  "last_url": "https://guolaoxing.com/archives/4920",
+  "updated_at": "2026-12-02T01:06:08.782019+00:00"
 }
