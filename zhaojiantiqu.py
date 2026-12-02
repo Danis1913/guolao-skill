@@ -1,3 +1,4 @@
+from pipeline_helpers import should_skip_article
 #!/usr/bin/env python3
 """Clean full-site Sitemap crawler for guolaoxing.com with 3-tier priority."""
 

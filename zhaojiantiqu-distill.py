@@ -1,3 +1,4 @@
+from pipeline_helpers import should_skip_article, prepare_clipped_text
 #!/usr/bin/env python3
 """Dual-track 5-tuple distiller for guolaoxing.com articles."""
 
