@@ -11,7 +11,7 @@ from google.genai import errors, types
 from pydantic import BaseModel, Field
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 MAX_DISTILL_ARTICLES = int(os.getenv("MAX_DISTILL_ARTICLES", "32"))
 BATCH_SIZE = int(os.getenv("BATCH_SIZE", "4"))
 TIME_BUDGET_SEC = int(os.getenv("DISTILL_TIME_BUDGET_SEC", "900"))
