@@ -1,431 +1,321 @@
-from pipeline_helpers import should_skip_article, prepare_clipped_text
-#!/usr/bin/env python3
-"""Dual-track 5-tuple distiller for guolaoxing.com articles."""
-
+import hashlib
 import json
 import os
-import re
 import time
-import urllib.error
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import List, Literal, Set
 
-INPUT_PATH = Path("articles_clean.jsonl")
-LOG_PATH = Path("master_log.jsonl")
-SKILL_PATH = Path("SKILL.md")
-RULES_DIR = Path("rules")
-TRACK_A_PATH = RULES_DIR / "track_a_macro_market.md"
-TRACK_B_PATH = RULES_DIR / "track_b_personal.md"
-CASES_PATH = Path("cases_index.jsonl")
+from google import genai
+from google.genai import errors, types
+from pydantic import BaseModel, Field
 
-BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "5") or "5")
-COMPILE_EVERY = int(os.environ.get("COMPILE_EVERY", "10") or "10")
-DEFAULT_MODEL = "gemini-3.5-flash-lite"
-MAX_ARTICLES_ENV = "MAX_ARTICLES"
-MAX_ARTICLE_CHARS = int(os.environ.get("MAX_ARTICLE_CHARS", "45000") or "45000")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+MAX_DISTILL_ARTICLES = int(os.getenv("MAX_DISTILL_ARTICLES", "32"))
+BATCH_SIZE = int(os.getenv("BATCH_SIZE", "4"))
+TIME_BUDGET_SEC = int(os.getenv("DISTILL_TIME_BUDGET_SEC", "900"))
+FORCE_COMPILE = os.getenv("FORCE_COMPILE", "false").lower() == "true"
 
-SYSTEM_INSTRUCTION = """你是一位精通七政四余（果老星宗）、世俗占星与金融周期择时的资深知识蒸馏专家。
-请完整精读输入的每篇文章全文，过滤寒暄与空泛铺垫，将所有可复用的占星/命理推断法则、看盘技巧与实战案例提炼为严格的结构化 JSON。
+STATE_FILE = Path("crawler_state.json")
+ARTICLES_DIR = Path("data/articles")
+RULES_JSONL = Path("data/distilled_rules.jsonl")
+SKILL_FILE = Path("SKILL.md")
 
-必须遵守以下规则：
-1. 全部使用简体中文输出，保留原著核心星曜、宫位、度数、四余（罗计孛气）、神煞、化曜与限运术语。
-2. 严格双轨分类（track）：
-   - "Track A"：宏观局势、政经事件、天象气候、股市大盘、指数期货、板块轮动与金融择时。
-   - "Track B"：个人本命格局、宫主星飞化、四余克应、大限/小限/流年/流月推运、名人星盘深度解盘与个人事项应期。
-3. 遇到名人星盘或详细解盘长文时，严禁只做一句话概括或走马观花：必须把其中可复用的【看盘技巧与断法】拆解为独立五元组规则（如：如何定体用/格局、如何看宫主飞化与四余克应、如何结合大限流年与具体应期触发点、出现何种条件时应验或失效），并把有代表性的完整盘例记入 case_studies；若仅为简短模板或纯机械罗列，则精炼提炼核心要点，不强行编造。
-4. 每条法则必须拆解为完整的【五元组】，缺一不可：
-   - track: "Track A" 或 "Track B"
-   - domain: 从 ["宏观局势与政经", "金融市场与交易择时", "个人本命与格局", "个人行限与流年应期"] 中选其一
-   - trigger: 具体触发星象（星曜、宫位、度数、相位、四余、流年或大限引动）
-   - preconditions: 生效前提条件（庙旺落陷、昼夜生、生克制化、原局与流年配合等；若无特殊限定写"通用/无特殊前置限制"）
-   - judgment: 核心断语（具体吉凶、走势方向、事件性质与看盘技法要点）
-   - timing_and_invalidation: 应期时间窗与失效/证伪边界（何时应验、出现何种反向星象或条件时失效）
-5. 若文中包含具体的历史天象复盘或个人命盘实战案例，提取至 case_studies（无案例则返回空数组 []）。
-
-严格返回如下 JSON 格式（不要输出任何额外解释）：
-{
-  "articles": [
-    {
-      "url": "原文章url",
-      "title": "原文章标题",
-      "structured_rules": [
-        {
-          "track": "Track A 或 Track B",
-          "domain": "所属领域",
-          "trigger": "触发星象",
-          "preconditions": "生效前提",
-          "judgment": "核心断语",
-          "timing_and_invalidation": "应期与失效边界"
-        }
-      ],
-      "case_studies": [
-        {
-          "track": "Track A 或 Track B",
-          "title": "案例简题",
-          "chart_factors": "盘面与天象要素",
-          "outcome": "实际应验结果",
-          "key_rule": "印证的核心法则"
-        }
-      ]
-    }
-  ]
-}"""
+MAX_CHARS_PER_ARTICLE = 3800
+COMPILE_THRESHOLD_NEW_RULES = 20
 
 
-def norm_url(url: str) -> str:
-    u = str(url or "").strip().replace("http://", "https://")
-    u = u.split("#", 1)[0].split("?", 1)[0]
-    u = re.sub(r"/comment-page-\d+/?$", "", u)
-    return u.rstrip("/")
+class AstrologyRule(BaseModel):
+    category: Literal[
+        "定格局与强弱",
+        "宫位与星曜组合",
+        "行限与流年应期",
+        "实战断事案例",
+        "避忌与制化法则",
+    ] = Field(description="规则所属的果老星宗/七政四余核心分析维度")
+    stars_and_palaces: List[str] = Field(
+        description="涉及的星曜、神煞与十二宫位标签，如 ['太阳', '官禄宫', '火星', '化禄']"
+    )
+    condition: str = Field(
+        description="触发该断法的精确星盘条件（庙旺陷弱、同宫、三方四正、克战或行限引动）"
+    )
+    mechanism: str = Field(
+        description="果老星宗/七政四余生克制化与度主恩仇难原理，简明扼要"
+    )
+    prediction: str = Field(
+        description="具体吉凶断语、现实事件显象及流年/流月应期判断标准"
+    )
+    weight: int = Field(
+        ge=1, le=5, description="规则确定性与实战权重（1=泛论，3=明确口诀，5=经文铁律或实盘验证）"
+    )
 
 
-def load_processed_urls(log_path: Path) -> set[str]:
-    processed: set[str] = set()
-    if not log_path.exists():
-        return processed
-    with log_path.open("r", encoding="utf-8") as handle:
-        for line in handle:
+class BatchDistillOutput(BaseModel):
+    rules: List[AstrologyRule]
+
+
+EXTRACTION_SYSTEM_PROMPT = """你是精通《果老星宗》与七政四余的古典占星规则提炼专家。
+任务：从输入的占星文章批次中，仅提取**可操作、可验证、能直接用于星盘解析与流年吉凶预测**的硬核技法与断语。
+严格要求：
+1. 剔除所有寒暄、泛泛而谈的哲学感慨、历史掌故和重复废话，最大限度压缩输出冗余。
+2. 每条规则必须包含明确的【星盘条件 -> 生克原理 -> 具体断语与应期】，若原文无实质断法则返回空列表。
+3. 保留专业术语（如：升殿、入庙、失陷、恩用仇难、洞微大限、流年太岁、化曜、神煞等）。"""
+
+
+def atomic_write_json(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+    os.replace(tmp_path, path)
+
+
+def atomic_write_text(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        f.write(content)
+    os.replace(tmp_path, path)
+
+
+def load_state() -> dict:
+    if not STATE_FILE.exists():
+        return {}
+    with open(STATE_FILE, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data.get("distilled_hashes"), list):
+        data["distilled_hashes"] = []
+    if not isinstance(data.get("article_fail_counts"), dict):
+        data["article_fail_counts"] = {}
+    data.setdefault("total_rules", 0)
+    data.setdefault("rules_since_compile", 0)
+    return data
+
+
+def rule_fingerprint(rule: dict) -> str:
+    key = f"{rule['category']}|{rule['condition'][:28]}|{rule['prediction'][:28]}"
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
+
+
+def load_existing_rules() -> List[dict]:
+    if not RULES_JSONL.exists():
+        return []
+    rules: List[dict] = []
+    with open(RULES_JSONL, "r", encoding="utf-8") as f:
+        for line in f:
             line = line.strip()
-            if not line:
-                continue
-            try:
-                rec = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if rec.get("status") == "error":
-                continue
-            if rec.get("url"):
-                u = norm_url(rec["url"])
-                if u:
-                    processed.add(u)
-            for item in rec.get("results", []):
-                if isinstance(item, dict) and item.get("url"):
-                    u = norm_url(item["url"])
-                    if u:
-                        processed.add(u)
-    return processed
-
-
-def load_articles(path: Path, processed_urls: set[str]) -> list[dict[str, Any]]:
-    if not path.exists():
-        raise FileNotFoundError(f"Input file not found: {path}")
-    articles: list[dict[str, Any]] = []
-    seen_queued: set[str] = set()
-    with path.open("r", encoding="utf-8") as handle:
-        for line_no, raw_line in enumerate(handle, start=1):
-            line = raw_line.strip()
-            if not line:
-                continue
-            try:
-                item = json.loads(line)
-            except json.JSONDecodeError as exc:
-                print(f"[WARN] Skipping malformed JSON at {path}:{line_no}: {exc}", flush=True)
-                continue
-            url = norm_url(item.get("url") or "")
-            if url and (url in processed_urls or url in seen_queued):
-                continue
-            if url:
-                seen_queued.add(url)
-                item["url"] = url
-            articles.append(item)
-    limit_str = os.environ.get(MAX_ARTICLES_ENV, "").strip()
-    if limit_str.isdigit() and int(limit_str) > 0:
-        articles = articles[: int(limit_str)]
-    return articles
-
-
-def clip_content_for_distill(text: str, max_chars: int = MAX_ARTICLE_CHARS) -> str:
-    content = str(text or "")
-    if max_chars <= 0 or len(content) <= max_chars:
-        return content
-    head_len = int(max_chars * 0.7)
-    tail_len = max_chars - head_len
-    omitted = len(content) - max_chars
-    return (
-        content[:head_len]
-        + f"\n\n[... 中间省略 {omitted} 字以控制单次上下文长度，首尾保留完整核心与推演 ...]\n\n"
-        + content[-tail_len:]
-    )
-
-
-def call_gemini(batch: list[dict[str, Any]], model: str, api_key: str) -> dict[str, Any]:
-    compact_batch = [
-        {
-            "url": norm_url(item.get("url") or ""),
-            "title": str(item.get("title") or "").strip(),
-            "date": str(item.get("date") or "").strip(),
-            "content": clip_content_for_distill(
-                str(item.get("content") or item.get("text") or "")
-            ),
-        }
-        for item in batch
-    ]
-    user_prompt = (
-        f"请完整精读以下 {len(compact_batch)} 篇文章全文，按系统要求提炼双轨五元组规则、看盘技巧与实战案例：\n\n"
-        + json.dumps(compact_batch, ensure_ascii=False)
-    )
-    endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-    payload = {
-        "systemInstruction": {"parts": [{"text": SYSTEM_INSTRUCTION}]},
-        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-        "generationConfig": {
-            "temperature": 0.2,
-            "responseMimeType": "application/json",
-        },
-    }
-    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-
-    last_err: Exception | None = None
-    max_attempts = 5
-    for attempt in range(1, max_attempts + 1):
-        req = urllib.request.Request(
-            endpoint,
-            data=body,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=180) as resp:
-                raw = resp.read().decode("utf-8")
-            parsed = json.loads(raw)
-            text = parsed["candidates"][0]["content"]["parts"][0]["text"].strip()
-            text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
-            return json.loads(text)
-        except urllib.error.HTTPError as exc:
-            err_body = ""
-            try:
-                err_body = exc.read().decode("utf-8", errors="ignore")[:300]
-            except Exception:
-                pass
-            last_err = RuntimeError(f"HTTP {exc.code}: {err_body or exc.reason}")
-            if exc.code in (429, 500, 502, 503, 504) and attempt < max_attempts:
-                time.sleep(min(60, 5 * (2 ** (attempt - 1))))
-                continue
-            if attempt < max_attempts:
-                time.sleep(5 * attempt)
-        except (urllib.error.URLError, TimeoutError, KeyError, IndexError, json.JSONDecodeError) as exc:
-            last_err = exc
-            if attempt < max_attempts:
-                time.sleep(5 * attempt)
-    raise RuntimeError(f"Gemini call failed after {max_attempts} attempts: {last_err}")
-
-
-def compile_skill_md(log_path: Path, skill_path: Path) -> None:
-    RULES_DIR.mkdir(parents=True, exist_ok=True)
-    by_url: dict[str, dict[str, Any]] = {}
-    if log_path.exists():
-        with log_path.open("r", encoding="utf-8") as handle:
-            for line in handle:
-                line = line.strip()
-                if not line:
-                    continue
+            if line:
                 try:
-                    rec = json.loads(line)
+                    rules.append(json.loads(line))
                 except json.JSONDecodeError:
                     continue
-                if rec.get("status") == "error":
-                    continue
-                if rec.get("url"):
-                    u = norm_url(rec["url"])
-                    if u:
-                        by_url[u] = rec
-                for item in rec.get("results", []):
-                    if isinstance(item, dict) and item.get("url"):
-                        u = norm_url(item["url"])
-                        if u:
-                            by_url[u] = item
+    return rules
 
-    track_a_groups: dict[str, list[dict[str, Any]]] = {
-        "宏观局势与政经": [],
-        "金融市场与交易择时": [],
-    }
-    track_b_groups: dict[str, list[dict[str, Any]]] = {
-        "个人本命与格局": [],
-        "个人行限与流年应期": [],
-    }
-    legacy_rules: list[tuple[str, str, str]] = []
-    cases_dedup: dict[str, dict[str, Any]] = {}
 
-    for url, item in by_url.items():
-        title = str(item.get("title") or url).strip()
-        s_rules = item.get("structured_rules") or []
-        if s_rules:
-            for r in s_rules:
-                if not isinstance(r, dict):
-                    continue
-                entry = {**r, "_title": title, "_url": url}
-                track = str(r.get("track") or "")
-                domain = str(r.get("domain") or "")
-                if "Track A" in track or domain in track_a_groups:
-                    target = domain if domain in track_a_groups else "宏观局势与政经"
-                    track_a_groups[target].append(entry)
-                else:
-                    target = domain if domain in track_b_groups else "个人本命与格局"
-                    track_b_groups[target].append(entry)
-        else:
-            for raw_r in item.get("rules", []):
-                if isinstance(raw_r, str) and raw_r.strip():
-                    legacy_rules.append((title, url, raw_r.strip()))
-
-        for c in item.get("case_studies") or []:
-            if not isinstance(c, dict):
+def append_unique_rules(new_rules: List[dict], existing_fps: Set[str]) -> int:
+    RULES_JSONL.parent.mkdir(parents=True, exist_ok=True)
+    added = 0
+    with open(RULES_JSONL, "a", encoding="utf-8") as f:
+        for r in new_rules:
+            fp = rule_fingerprint(r)
+            if fp in existing_fps:
                 continue
-            c_title = str(c.get("title") or "").strip()
-            key = f"{url}::{c_title}"
-            cases_dedup[key] = {
-                "url": url,
-                "article_title": title,
-                "track": c.get("track", ""),
-                "title": c_title,
-                "chart_factors": c.get("chart_factors", ""),
-                "outcome": c.get("outcome", ""),
-                "key_rule": c.get("key_rule", ""),
-            }
+            r["fingerprint"] = fp
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+            existing_fps.add(fp)
+            added += 1
+    return added
 
-    def render_track_md(header: str, desc: str, groups: dict[str, list[dict[str, Any]]]) -> str:
-        lines = [f"# {header}", "", f"> {desc}", ""]
-        for dom, items in groups.items():
-            lines.append(f"## {dom}（共 {len(items)} 条）")
-            lines.append("")
-            if not items:
-                lines.append("- *暂无新增条目*")
-                lines.append("")
-                continue
-            for idx, r in enumerate(items, start=1):
-                lines.append(f"{idx}. **【触发星象】** {r.get('trigger', '')}")
-                lines.append(f"   - **生效前提**：{r.get('preconditions', '通用')}")
-                lines.append(f"   - **核心断语**：{r.get('judgment', '')}")
-                lines.append(f"   - **应期与失效边界**：{r.get('timing_and_invalidation', '')}")
-                lines.append(f"   - *来源*：[{r['_title']}]({r['_url']})")
-            lines.append("")
-        return "\n".join(lines)
 
-    TRACK_A_PATH.write_text(
-        render_track_md(
-            "Track A｜宏观事件与金融周期规则库",
-            "专用于未来政经大事、天象周期、股市大盘与板块择时推演。",
-            track_a_groups,
-        ),
-        encoding="utf-8",
-    )
-    TRACK_B_PATH.write_text(
-        render_track_md(
-            "Track B｜个人命盘格局与流年推运规则库",
-            "专用于个人本命体用判定、宫主星飞化、四余克应及大限/流年应期预测。",
-            track_b_groups,
-        ),
-        encoding="utf-8",
-    )
-    with CASES_PATH.open("w", encoding="utf-8") as cf:
-        for case_obj in cases_dedup.values():
-            cf.write(json.dumps(case_obj, ensure_ascii=False) + "\n")
+def compile_skill_markdown(rules: List[dict], distilled_article_count: int) -> None:
+    categories = [
+        "定格局与强弱",
+        "宫位与星曜组合",
+        "行限与流年应期",
+        "避忌与制化法则",
+        "实战断事案例",
+    ]
+    grouped: dict[str, List[dict]] = {c: [] for c in categories}
+    for r in rules:
+        cat = r.get("category", "宫位与星曜组合")
+        grouped.setdefault(cat, []).append(r)
 
-    a_count = sum(len(v) for v in track_a_groups.values())
-    b_count = sum(len(v) for v in track_b_groups.values())
+    for cat in grouped:
+        grouped[cat].sort(key=lambda x: x.get("weight", 1), reverse=True)
+
     now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-
-    master_lines = [
-        "# 果老星宗与世俗金融占星推理总纲 (SKILL)",
+    lines: List[str] = [
+        "# 果老星宗与七政四余实战解盘及预测技能书 (`guolao-skill`)",
         "",
-        f"- **最后编译时间**：{now_str}",
-        f"- **已蒸馏文章总数**：{len(by_url)} 篇",
-        f"- **Track A（宏观与金融周期）五元组规则**：{a_count} 条 → 详见 `rules/track_a_macro_market.md`",
-        f"- **Track B（个人命盘与流年推运）五元组规则**：{b_count} 条 → 详见 `rules/track_b_personal.md`",
-        f"- **历史与命盘实战案例库**：{len(cases_dedup)} 例 → 详见 `cases_index.jsonl`",
-        f"- **早期过渡扁平规则（待归并）**：{len(legacy_rules)} 条",
+        f"> **知识库状态**：已蒸馏 `{distilled_article_count}` 篇文献 | 提炼去重核心断法 `{len(rules)}` 条 | 最后编译：`{now_str}`",
         "",
-        "## 一、 双轨隔离与调用协议（Reasoning SOP）",
+        "## 一、 标准化星盘解析与流年预测执行协议（AI 读盘强制工作流）",
         "",
-        "1. **预测未来宏观事件 / 市场走势时**：仅检索 `rules/track_a_macro_market.md` 与 `cases_index.jsonl` 中的 Track A 案例，严禁混入个人命盘断语。",
-        "   - 步骤：① 排布目标时段慢行星相位、交食点与逆行停滞点 → ② 匹配触发星象与生效前提 → ③ 寻找 ≥2 组独立星象共振点 → ④ 输出基准情景、关键变盘时间窗与证伪失效边界。",
-        "2. **预测个人本命格局 / 流年运势时**：仅检索 `rules/track_b_personal.md` 与 `cases_index.jsonl` 中的 Track B 案例。",
-        "   - 步骤：① 先定原局体用（命度、命主星、财官宫主庙旺陷与昼夜生）定格局高低 → ② 查当前大限、小限与流年引动 → ③ 叠合流月流日锁应期 → ④ 核对失效前提。",
+        "当用户提供出生时间/星盘配置（命宫、十二宫主星、七政四余落宫度数、神煞、大限与流年）请求**解盘或预测**时，必须严格按以下四步输出：",
         "",
-        "## 二、 冲突裁决优先级",
+        "1. **第一步：定格局与命主强弱**",
+        "   * 锁定命宫、身宫及命度主星，核查七政（日月水火木金土）与四余（罗计孛气）的**庙旺、升殿、入垣、失陷**状态。",
+        "   * 判定命主得令与否，识别全盘核心用神（恩星/用星）与忌神（仇星/难星）。",
+        "2. **第二步：十二宫象义与克战拆解**",
+        "   * 针对用户所问事项（事业官禄、正偏财帛、婚姻夫妻、健康疾厄），提取对应宫位主星、同宫星曜及三方四正对照星。",
+        "   * 检索下方《第二章》与《第四章》匹配规则，明确指出“生克制化链条”（谁生谁、谁克谁、有无通关解救）。",
+        "3. **第三步：大限与流年应期推演（吉凶触发器）**",
+        "   * 结合当前所行**洞微大限**与**流年太岁/流年飞星**，核查是否引动原局忌星或激活贵人禄马，给出明确的时间窗口与事件显象。",
+        "4. **第四步：结构化预测结论与趋避建议**",
+        "   * 严格按`【原局定性】->【当前行限】->【关键应期】->【实操趋避】`四段式输出。",
         "",
-        "1. **先分体用，后看生克**：原局星曜无力或落陷受克时，流年吉星引动仅主阶段性小利，不可作大格局断。",
-        "2. **前提优先于结论**：任何规则必须先核验【生效前提】（昼夜生、庙旺陷、四余顺逆），前提不符则直接跳过该条断语。",
-        "3. **多星共振优先于孤证**：单一相位仅作参考，多星同聚或三方四正交会引动方定实质应期。",
+        "---",
+        "",
+        "## 二、 核心蒸馏法则库（按占星推演维度索引）",
         "",
     ]
-    if legacy_rules:
-        master_lines.append("## 三、 早期批次原始规则索引（兼容保留）")
-        master_lines.append("")
-        for title, url, r_text in legacy_rules:
-            master_lines.append(f"- {r_text}（[{title}]({url})）")
-        master_lines.append("")
 
-    skill_path.write_text("\n".join(master_lines), encoding="utf-8")
+    for idx, cat in enumerate(categories, start=1):
+        cat_rules = grouped.get(cat, [])
+        lines.append(f"### {idx}. {cat}（共 {len(cat_rules)} 条）")
+        lines.append("")
+        if not cat_rules:
+            lines.append("*（持续蒸馏积累中...）*")
+            lines.append("")
+            continue
+        for r in cat_rules:
+            tags = " / ".join(r.get("stars_and_palaces", []))
+            stars_badge = f"`[{tags}]` " if tags else ""
+            w = "★" * int(r.get("weight", 3))
+            lines.append(f"- {stars_badge}**条件**：{r['condition']}（{w}）")
+            lines.append(f"  * **原理**：{r['mechanism']}")
+            lines.append(f"  * **断语与应期**：{r['prediction']}")
+        lines.append("")
+
+    atomic_write_text(SKILL_FILE, "\n".join(lines))
+    print(f"[Distill] 已编译生成最新 SKILL.md（共 {len(rules)} 条规则）。")
+
+
+def distill_batch(client: genai.Client, articles: List[dict]) -> List[dict]:
+    blocks: List[str] = []
+    for i, art in enumerate(articles, start=1):
+        truncated_text = art["clean_text"][:MAX_CHARS_PER_ARTICLE]
+        blocks.append(f"=== 文章 {i}：《{art['title']}》 ===\n{truncated_text}")
+    user_prompt = "\n\n".join(blocks)
+
+    response = client.models.generate_content(
+        model=GEMINI_MODEL,
+        contents=user_prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=EXTRACTION_SYSTEM_PROMPT,
+            response_mime_type="application/json",
+            response_schema=BatchDistillOutput,
+            temperature=0.15,
+        ),
+    )
+
+    if not response.text:
+        return []
+    parsed = json.loads(response.text)
+    raw_rules = parsed.get("rules", [])
+    source_titles = [a["title"] for a in articles]
+    for r in raw_rules:
+        r["sources"] = source_titles
+    return raw_rules
 
 
 def main() -> None:
-    api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
-    if not api_key:
-        raise RuntimeError("Missing GEMINI_API_KEY in environment.")
-    model = os.environ.get("GEMINI_MODEL", "").strip() or DEFAULT_MODEL
-
-    processed_urls = load_processed_urls(LOG_PATH)
-    articles = load_articles(INPUT_PATH, processed_urls)
-    if not articles:
-        compile_skill_md(LOG_PATH, SKILL_PATH)
-        print(f"No new articles to distill. Compiled modular skill: {SKILL_PATH}", flush=True)
+    start_ts = time.time()
+    state = load_state()
+    if not state:
+        print("[Distill] 未找到 crawler_state.json，跳过蒸馏。")
         return
 
-    total_batches = (len(articles) + BATCH_SIZE - 1) // BATCH_SIZE
-    for batch_idx in range(total_batches):
-        batch = articles[batch_idx * BATCH_SIZE : (batch_idx + 1) * BATCH_SIZE]
-        batch_num = batch_idx + 1
-        try:
-            res = call_gemini(batch, model=model, api_key=api_key)
-            returned = res.get("articles") if isinstance(res, dict) else []
-            by_ret_url = {
-                norm_url(x.get("url") or ""): x
-                for x in (returned or [])
-                if isinstance(x, dict) and x.get("url")
-            }
-            merged_results: list[dict[str, Any]] = []
-            for idx, src in enumerate(batch):
-                u = norm_url(src.get("url") or "")
-                t = str(src.get("title") or "").strip()
-                matched = by_ret_url.get(u)
-                if matched is None and isinstance(returned, list) and idx < len(returned) and isinstance(returned[idx], dict):
-                    matched = returned[idx]
-                matched = matched or {}
-                merged_results.append(
-                    {
-                        "url": u,
-                        "title": t or str(matched.get("title") or "").strip(),
-                        "structured_rules": matched.get("structured_rules") or [],
-                        "case_studies": matched.get("case_studies") or [],
-                    }
-                )
-            record = {
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-                "model": model,
-                "batch": f"{batch_num}/{total_batches}",
-                "results": merged_results,
-            }
-            with LOG_PATH.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-            print(f"[Batch {batch_num}/{total_batches} OK] Distilled {len(batch)} articles.", flush=True)
-            if COMPILE_EVERY > 0 and batch_num % COMPILE_EVERY == 0:
-                compile_skill_md(LOG_PATH, SKILL_PATH)
-                print(f"[Checkpoint] Compiled modular skill at batch {batch_num}/{total_batches}.", flush=True)
-        except Exception as exc:
-            err_rec = {
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-                "status": "error",
-                "batch": f"{batch_num}/{total_batches}",
-                "error": str(exc),
-            }
-            with LOG_PATH.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps(err_rec, ensure_ascii=False) + "\n")
-            print(f"[Batch {batch_num}/{total_batches} ERR] {exc}", flush=True)
+    distilled_set: Set[str] = set(state.get("distilled_hashes", []))
+    fail_counts: dict = state.get("article_fail_counts", {})
+    existing_rules = load_existing_rules()
+    existing_fps: Set[str] = {
+        r.get("fingerprint") or rule_fingerprint(r) for r in existing_rules
+    }
 
-    compile_skill_md(LOG_PATH, SKILL_PATH)
-    print(f"=== Compiled modular skill: {SKILL_PATH} ===", flush=True)
+    pending_articles: List[dict] = []
+    if ARTICLES_DIR.exists():
+        for file_path in sorted(ARTICLES_DIR.glob("*.json")):
+            uhash = file_path.stem
+            if uhash in distilled_set or fail_counts.get(uhash, 0) >= 3:
+                continue
+            try:
+                with open(file_path, "r", encoding="utf-8") as f:
+                    art = json.load(f)
+                pending_articles.append(art)
+            except Exception:
+                fail_counts[uhash] = 3
+
+    target_articles = pending_articles[:MAX_DISTILL_ARTICLES]
+    if not target_articles:
+        print("[Distill] 当前无新增待蒸馏文章。")
+        if FORCE_COMPILE or not SKILL_FILE.exists():
+            compile_skill_markdown(existing_rules, len(distilled_set))
+            state["rules_since_compile"] = 0
+            atomic_write_json(STATE_FILE, state)
+        return
+
+    if not GEMINI_API_KEY:
+        print("[Distill] 警告：未配置 GEMINI_API_KEY，跳过模型蒸馏。")
+        return
+
+    client = genai.Client(api_key=GEMINI_API_KEY)
+    new_rules_added_total = 0
+
+    for i in range(0, len(target_articles), BATCH_SIZE):
+        if time.time() - start_ts > TIME_BUDGET_SEC:
+            print("[Distill] 达到单轮时间预算，安全保存当前进度。")
+            break
+
+        batch = target_articles[i : i + BATCH_SIZE]
+        batch_hashes = [a["url_hash"] for a in batch]
+
+        try:
+            extracted = distill_batch(client, batch)
+            added = append_unique_rules(extracted, existing_fps)
+            new_rules_added_total += added
+
+            for h in batch_hashes:
+                distilled_set.add(h)
+
+            state["distilled_hashes"] = list(distilled_set)
+            state["total_rules"] = len(existing_fps)
+            state["rules_since_compile"] = state.get("rules_since_compile", 0) + added
+            state["article_fail_counts"] = fail_counts
+            atomic_write_json(STATE_FILE, state)
+            print(f"[Distill] 批次完成 ({len(batch)} 篇) -> 新增 {added} 条去重规则，累计 {len(existing_fps)} 条。")
+
+            time.sleep(2.5)
+
+        except errors.APIError as e:
+            if getattr(e, "code", None) == 429:
+                print("[Distill] 触发 Gemini 429 速率限制，已保存当前全部进度，下个周期自动续跑。")
+                break
+            print(f"[Distill] API 异常 ({e})，记录批次失败计数。")
+            for h in batch_hashes:
+                fail_counts[h] = fail_counts.get(h, 0) + 1
+            state["article_fail_counts"] = fail_counts
+            atomic_write_json(STATE_FILE, state)
+        except Exception as e:
+            print(f"[Distill] 解析异常 ({e})，记录批次失败计数。")
+            for h in batch_hashes:
+                fail_counts[h] = fail_counts.get(h, 0) + 1
+            state["article_fail_counts"] = fail_counts
+            atomic_write_json(STATE_FILE, state)
+
+    remaining_after = len(pending_articles) - len(target_articles)
+    if (
+        FORCE_COMPILE
+        or not SKILL_FILE.exists()
+        or state.get("rules_since_compile", 0) >= COMPILE_THRESHOLD_NEW_RULES
+        or (remaining_after <= 0 and new_rules_added_total > 0)
+    ):
+        all_rules = load_existing_rules()
+        compile_skill_markdown(all_rules, len(distilled_set))
+        state["rules_since_compile"] = 0
+        state["total_rules"] = len(all_rules)
+        atomic_write_json(STATE_FILE, state)
 
 
 if __name__ == "__main__":

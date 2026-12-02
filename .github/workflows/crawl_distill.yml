@@ -1,58 +1,90 @@
-name: Crawl and Distill Pipeline
+name: Guolao Astrology 24x7 Crawl & Distill
 
 on:
   schedule:
-    - cron: "0 */2 * * *"
+    - cron: "17 */2 * * *"
   workflow_dispatch:
+    inputs:
+      force_compile:
+        description: "是否强制重新编译完整 SKILL.md (true/false)"
+        required: false
+        default: "false"
 
 permissions:
   contents: write
 
 concurrency:
-  group: guolao-crawl-distill
+  group: guolao-distill-pipeline
   cancel-in-progress: false
 
 jobs:
-  run-pipeline:
+  crawl-and-distill:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
 
-      - uses: actions/setup-python@v5
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
 
-      - run: |
+      - name: Install dependencies
+        run: |
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          pip install -r requirements.txt
 
-      - name: Run crawler and distiller
-        timeout-minutes: 20
+      - name: Run incremental crawler
+        env:
+          TARGET_BASE_URL: "https://www.guolaoxing.com"
+          MAX_CRAWL_PER_RUN: "45"
+          CRAWL_TIME_BUDGET_SEC: "600"
+        run: |
+          python zhaojiantiqu.py
+
+      - name: Run Map-Reduce Gemini distillation
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: gemini-3.5-flash-lite
-          MAX_RUNTIME_SEC: "420"
+          GEMINI_MODEL: "gemini-2.5-flash"
+          MAX_DISTILL_ARTICLES: "32"
+          BATCH_SIZE: "4"
+          DISTILL_TIME_BUDGET_SEC: "900"
+          FORCE_COMPILE: ${{ github.event.inputs.force_compile || 'false' }}
         run: |
-          set -u
-          python3 -u zhaojiantiqu.py
-          python3 -u zhaojiantiqu-distill.py
+          python zhaojiantiqu-distill.py
 
-      - name: Sync changes to main
-        timeout-minutes: 3
+      - name: Atomic commit and push state
         run: |
-          find . -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if ! git diff --staged --quiet; then
-            git commit -m "chore: auto crawl & distill sync"
-            for i in 1 2 3; do
-              git pull --rebase origin main && git push origin main && break
-              sleep 5
-            done
+          git config user.name "guolao-bot[bot]"
+          git config user.email "guolao-bot[bot]@users.noreply.github.com"
+
+          mkdir -p data/articles
+          git add crawler_state.json SKILL.md data/
+
+          if git diff --cached --quiet; then
+            echo "本轮无新增数据或规则变更，跳过提交。"
+            exit 0
           fi
+
+          SUMMARY=$(python -c '
+          import json
+          try:
+              s = json.load(open("crawler_state.json", encoding="utf-8"))
+              print(f"crawled={len(s.get(\"crawled_urls\", {}))} distilled={len(s.get(\"distilled_hashes\", []))} rules={s.get(\"total_rules\", 0)} queue={len(s.get(\"pending_urls\", []))}")
+          except Exception:
+              print("state updated")
+          ')
+
+          git commit -m "chore(distill): auto-sync [${SUMMARY}]"
+
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin main && git push origin main && exit 0
+            echo "推送冲突，第 ${i} 次重试..."
+            sleep 5
+          done
+          exit 1
