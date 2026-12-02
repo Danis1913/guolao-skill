@@ -2,56 +2,57 @@ name: Crawl and Distill Pipeline
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "0 */2 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: guolao-crawl-distill
+  cancel-in-progress: false
+
 jobs:
   run-pipeline:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+    timeout-minutes: 25
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: "pip"
 
-      - name: Run crawler and distiller within budget
+      - run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Run crawler and distiller
+        timeout-minutes: 20
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: gemini-3.5-flash-lite
+          MAX_RUNTIME_SEC: "420"
         run: |
-          set -e
-          # 单次任务控制在约 8 分钟内，留出充足时间提交并推送
-          DEADLINE=$((SECONDS + 480))
-          python3 -u zhaojiantiqu.py &
-          CRAWLER_PID=$!
+          set -u
+          python3 -u zhaojiantiqu.py
+          python3 -u zhaojiantiqu-distill.py
 
-          while [ $SECONDS -lt $DEADLINE ]; do
-            python3 -u zhaojiantiqu-distill.py || true
-            if ! kill -0 $CRAWLER_PID 2>/dev/null; then
-              break
-            fi
-            sleep 30
-          done
-
-          if kill -0 $CRAWLER_PID 2>/dev/null; then
-            kill -TERM $CRAWLER_PID 2>/dev/null || true
-            wait $CRAWLER_PID 2>/dev/null || true
-          fi
-
-      - name: Commit and push updated artifacts
+      - name: Sync changes to main
+        timeout-minutes: 3
         run: |
+          find . -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --staged --quiet; then
-            git commit -m "chore: automated crawl & distill checkpoint"
-            git pull --rebase origin "${GITHUB_REF_NAME:-main}" || true
-            git push origin "HEAD:${GITHUB_REF_NAME:-main}"
+            git commit -m "chore: auto crawl & distill sync"
+            for i in 1 2 3; do
+              git pull --rebase origin main && git push origin main && break
+              sleep 5
+            done
           fi
