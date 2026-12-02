@@ -6,18 +6,20 @@ import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional, Set
-from urllib.parse import urljoin, urlparse, urlunparse
+from typing import Dict, List, Optional, Set, Tuple
+from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
 import requests
 from bs4 import BeautifulSoup
 
-BASE_URL = os.getenv("TARGET_BASE_URL", "https://www.guolaoxing.com").rstrip("/")
-MAX_CRAWL_PER_RUN = int(os.getenv("MAX_CRAWL_PER_RUN", "45"))
+BASE_URL = os.getenv("TARGET_BASE_URL", "https://guolaoxing.com").rstrip("/")
+MAX_CRAWL_PER_RUN = int(os.getenv("MAX_CRAWL_PER_RUN", "50"))
 TIME_BUDGET_SEC = int(os.getenv("CRAWL_TIME_BUDGET_SEC", "600"))
 
 STATE_FILE = Path("crawler_state.json")
-ARTICLES_DIR = Path("data/articles")
+ARTICLES_JSONL = Path("articles_clean.jsonl")
+EXCLUDED_JSONL = Path("excluded_log.jsonl")
+MASTER_JSONL = Path("master_log.jsonl")
 
 HEADERS = {
     "User-Agent": (
@@ -27,56 +29,16 @@ HEADERS = {
     "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
 }
 
-EXCLUDE_PATH_KEYWORDS = (
+EXCLUDE_EXT_OR_PATH = (
     "/tag/", "/tags/", "/author/", "/search", "/login", "/register",
-    "/wp-admin", "/wp-json", "/feed", "/comment", "/page/",
-    ".jpg", ".png", ".gif", ".pdf", ".zip", ".css", ".js", ".xml"
+    "/wp-admin", "/wp-json", "/feed", "/comment",
+    ".jpg", ".jpeg", ".png", ".gif", ".webp", ".pdf", ".zip", ".css", ".js", ".xml"
 )
 
 
-def atomic_write_json(path: Path, payload: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_suffix(path.suffix + ".tmp")
-    with open(tmp_path, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
-    os.replace(tmp_path, path)
-
-
-def load_state() -> dict:
-    if STATE_FILE.exists():
-        try:
-            with open(STATE_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-        except Exception:
-            data = {}
-    else:
-        data = {}
-
-    if not isinstance(data, dict):
-        data = {}
-
-    # 兼容迁移旧版 crawler_state.json 字段格式
-    raw_crawled = data.get("crawled_urls")
-    if isinstance(raw_crawled, list):
-        data["crawled_urls"] = {u: "LEGACY_MIGRATED" for u in raw_crawled if isinstance(u, str)}
-    elif not isinstance(raw_crawled, dict):
-        data["crawled_urls"] = {}
-
-    if not isinstance(data.get("pending_urls"), list):
-        data["pending_urls"] = [BASE_URL + "/"]
-    if not isinstance(data.get("content_hashes"), list):
-        data["content_hashes"] = []
-    if not isinstance(data.get("distilled_hashes"), list):
-        data["distilled_hashes"] = []
-    if not isinstance(data.get("fail_counts"), dict):
-        data["fail_counts"] = {}
-    if not isinstance(data.get("quarantine_urls"), list):
-        data["quarantine_urls"] = []
-
-    data.setdefault("total_rules", 0)
-    data.setdefault("rules_since_compile", 0)
-    data.setdefault("last_run_utc", "")
-    return data
+def canon_host(host: str) -> str:
+    h = host.lower().strip()
+    return h[4:] if h.startswith("www.") else h
 
 
 def normalize_url(raw_url: str, current_url: str) -> Optional[str]:
@@ -84,22 +46,102 @@ def normalize_url(raw_url: str, current_url: str) -> Optional[str]:
     parsed = urlparse(joined)
     if parsed.scheme not in ("http", "https"):
         return None
-    base_domain = urlparse(BASE_URL).netloc
-    if parsed.netloc != base_domain:
+    base_parsed = urlparse(BASE_URL)
+    if canon_host(parsed.netloc) != canon_host(base_parsed.netloc):
         return None
     clean_path = parsed.path.rstrip("/") or "/"
-    normalized = urlunparse(("https", base_domain, clean_path, "", "", ""))
-    return normalized
+    kept_qs = [
+        (k, v) for k, v in parse_qsl(parsed.query, keep_blank_values=False)
+        if k.lower() in ("p", "page_id", "paged")
+    ]
+    query = urlencode(kept_qs)
+    return urlunparse(("https", canon_host(base_parsed.netloc), clean_path, "", query, ""))
 
 
-def is_candidate_link(url: str) -> bool:
+def is_article_url(url: str) -> bool:
+    return bool(re.search(r"(/archives/\d+|[?&](p|page_id)=\d+)", url))
+
+
+def is_allowed_url(url: str) -> bool:
     lower = url.lower()
-    if any(k in lower for k in EXCLUDE_PATH_KEYWORDS):
-        return False
-    return True
+    return not any(k in lower for k in EXCLUDE_EXT_OR_PATH)
 
 
-def fetch_html(session: requests.Session, url: str) -> Optional[str]:
+def atomic_write_json(path: Path, payload: dict) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+
+
+def append_jsonl(path: Path, record: dict) -> None:
+    line = json.dumps(record, ensure_ascii=False) + "\n"
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(line)
+        f.flush()
+
+
+def bootstrap_existing_corpus() -> Tuple[Set[str], Set[str], Set[str]]:
+    """从现有 articles_clean.jsonl 与 excluded_log.jsonl 重建全量去重指纹。"""
+    collected_urls: Set[str] = set()
+    content_hashes: Set[str] = set()
+    excluded_urls: Set[str] = set()
+
+    if ARTICLES_JSONL.exists():
+        with open(ARTICLES_JSONL, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                u = normalize_url(obj.get("url", ""), BASE_URL)
+                if u:
+                    collected_urls.add(u)
+                c = obj.get("content", "")
+                if c:
+                    content_hashes.add(hashlib.sha256(c.encode("utf-8")).hexdigest())
+
+    if EXCLUDED_JSONL.exists():
+        with open(EXCLUDED_JSONL, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                u = normalize_url(obj.get("url", ""), BASE_URL)
+                if u:
+                    excluded_urls.add(u)
+
+    return collected_urls, content_hashes, excluded_urls
+
+
+def load_state() -> dict:
+    data = {}
+    if STATE_FILE.exists():
+        try:
+            data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            data = {}
+    if not isinstance(data, dict):
+        data = {}
+
+    data.setdefault("pending_urls", [BASE_URL + "/"])
+    data.setdefault("fail_counts", {})
+    data.setdefault("sitemap_total", 0)
+    data.setdefault("total_collected", 0)
+    data.setdefault("total_excluded", 0)
+    data.setdefault("total_distilled", 0)
+    data.setdefault("last_crawl_utc", "")
+    return data
+
+
+def fetch_text(session: requests.Session, url: str) -> Optional[str]:
     try:
         resp = session.get(url, headers=HEADERS, timeout=20)
         if resp.status_code != 200:
@@ -110,38 +152,57 @@ def fetch_html(session: requests.Session, url: str) -> Optional[str]:
         return None
 
 
-def discover_from_sitemap(session: requests.Session) -> List[str]:
-    found: List[str] = []
-    for sitemap_path in ("/sitemap.xml", "/sitemap_index.xml", "/post-sitemap.xml"):
-        xml_text = fetch_html(session, BASE_URL + sitemap_path)
-        if not xml_text:
+def discover_sitemap_urls(session: requests.Session) -> List[str]:
+    discovered: List[str] = []
+    visited_maps: Set[str] = set()
+    map_queue = [BASE_URL + "/sitemap.xml", BASE_URL + "/sitemap_index.xml"]
+
+    while map_queue and len(visited_maps) < 15:
+        sm_url = map_queue.pop(0)
+        if sm_url in visited_maps:
             continue
-        locs = re.findall(r"<loc>(.*?)</loc>", xml_text, flags=re.IGNORECASE)
-        for loc in locs:
+        visited_maps.add(sm_url)
+        xml = fetch_text(session, sm_url)
+        if not xml:
+            continue
+        for loc in re.findall(r"<loc>(.*?)</loc>", xml, flags=re.IGNORECASE):
+            loc = loc.strip()
+            if loc.endswith(".xml") and canon_host(urlparse(loc).netloc) == canon_host(urlparse(BASE_URL).netloc):
+                if loc not in visited_maps:
+                    map_queue.append(loc)
+                continue
             norm = normalize_url(loc, BASE_URL)
-            if norm and is_candidate_link(norm) and norm != BASE_URL + "/":
-                found.append(norm)
-    return list(dict.fromkeys(found))
+            if norm and is_allowed_url(norm) and norm != BASE_URL + "/":
+                discovered.append(norm)
+
+    return list(dict.fromkeys(discovered))
 
 
-def extract_clean_article(html: str, url: str) -> tuple[Optional[dict], List[str]]:
+def parse_page(html: str, url: str) -> Tuple[Optional[dict], List[str]]:
     soup = BeautifulSoup(html, "lxml")
 
-    discovered_links: List[str] = []
+    links: List[str] = []
     for a in soup.find_all("a", href=True):
         norm = normalize_url(a["href"], url)
-        if norm and norm != url:
-            if "/page/" in norm or "/category/" in norm or is_candidate_link(norm):
-                discovered_links.append(norm)
+        if norm and norm != url and is_allowed_url(norm):
+            links.append(norm)
+
+    if not is_article_url(url) and ("/category/" in url or "/page/" in url or url == BASE_URL + "/"):
+        return None, links
+
+    pub_date = ""
+    meta_time = soup.find("meta", attrs={"property": "article:published_time"}) or soup.find("time")
+    if meta_time:
+        pub_date = (meta_time.get("content") or meta_time.get("datetime") or meta_time.get_text(strip=True))[:32]
 
     for tag in soup(["script", "style", "nav", "header", "footer", "aside", "iframe", "form", "noscript"]):
         tag.decompose()
-    for noisy_sel in [".sidebar", ".widget", ".comments", ".comment-list", ".share", ".related", ".nav-links", ".breadcrumb"]:
-        for el in soup.select(noisy_sel):
+    for sel in [".sidebar", ".widget", ".comments", ".comment-list", ".share", ".related", ".nav-links", ".breadcrumb"]:
+        for el in soup.select(sel):
             el.decompose()
 
-    title_tag = soup.find("h1") or soup.find("title")
-    title = re.sub(r"\s+", " ", title_tag.get_text(strip=True)) if title_tag else ""
+    title_el = soup.find("h1") or soup.find("title")
+    title = re.sub(r"\s+", " ", title_el.get_text(strip=True)) if title_el else ""
     title = re.sub(r"[-_|｜].*果老星宗.*$", "", title).strip()
 
     container = (
@@ -153,125 +214,147 @@ def extract_clean_article(html: str, url: str) -> tuple[Optional[dict], List[str
         or soup.body
     )
     if not container:
-        return None, discovered_links
+        return None, links
+
+    images = [
+        urljoin(url, img["src"].strip())
+        for img in container.find_all("img", src=True)
+        if not img["src"].startswith("data:")
+    ]
 
     raw_text = container.get_text("\n", strip=True)
-    lines = [re.sub(r"[ \t]+", " ", line).strip() for line in raw_text.splitlines()]
-    filtered_lines = [
-        ln for ln in lines
-        if len(ln) > 1 and not any(noise in ln for noise in ("版权声明", "上一篇：", "下一篇：", "相关文章", "微信扫一扫"))
+    clean_lines = [
+        re.sub(r"[ \t]+", " ", ln).strip()
+        for ln in raw_text.splitlines()
+        if len(ln.strip()) > 1 and not any(
+            noise in ln for noise in ("版权声明", "上一篇：", "下一篇：", "相关文章", "微信扫一扫")
+        )
     ]
-    clean_text = "\n".join(filtered_lines)
+    content = "\n".join(clean_lines)
 
-    if url == BASE_URL + "/" or "/category/" in url or "/page/" in url:
-        return None, discovered_links
-    if len(clean_text) < 220:
-        return None, discovered_links
+    if len(content) < 180:
+        return None, links
 
-    url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()[:16]
-    content_hash = hashlib.sha256(clean_text.encode("utf-8")).hexdigest()
-
-    article_payload = {
-        "url_hash": url_hash,
+    return {
         "url": url,
-        "title": title or f"未命名占星文献_{url_hash}",
-        "content_hash": content_hash,
-        "char_count": len(clean_text),
-        "crawled_at": datetime.now(timezone.utc).isoformat(),
-        "clean_text": clean_text,
-    }
-    return article_payload, discovered_links
+        "pub_date": pub_date,
+        "title": title or url,
+        "content": content,
+        "images": images[:10],
+    }, links
+
+
+def push_queue(pending: List[str], seen: Set[str], url: str) -> None:
+    if url in seen:
+        return
+    seen.add(url)
+    if is_article_url(url):
+        pending.insert(0, url)
+    else:
+        pending.append(url)
 
 
 def main() -> None:
     start_ts = time.time()
-    ARTICLES_DIR.mkdir(parents=True, exist_ok=True)
     state = load_state()
+    collected_urls, content_hashes, excluded_urls = bootstrap_existing_corpus()
+    fail_counts: Dict[str, int] = state.get("fail_counts", {})
 
-    crawled_urls: Dict[str, str] = state["crawled_urls"]
-    content_hashes: Set[str] = set(state["content_hashes"])
-    quarantine: Set[str] = set(state["quarantine_urls"])
-    fail_counts: Dict[str, int] = state["fail_counts"]
-
-    seen_queue: Set[str] = set(state["pending_urls"])
-    pending: List[str] = list(state["pending_urls"])
+    pending: List[str] = []
+    seen_queue: Set[str] = set()
+    for u in state.get("pending_urls", []):
+        norm = normalize_url(u, BASE_URL)
+        if norm and norm not in collected_urls and norm not in excluded_urls:
+            push_queue(pending, seen_queue, norm)
 
     session = requests.Session()
 
-    if len(pending) < 10:
-        sitemap_urls = discover_from_sitemap(session)
-        for u in sitemap_urls:
-            if u not in crawled_urls and u not in quarantine and u not in seen_queue:
-                pending.append(u)
-                seen_queue.add(u)
+    if len(pending) < 20:
+        sm_urls = discover_sitemap_urls(session)
+        if sm_urls:
+            state["sitemap_total"] = max(state.get("sitemap_total", 0), len(sm_urls))
+            for u in sm_urls:
+                if u not in collected_urls and u not in excluded_urls:
+                    push_queue(pending, seen_queue, u)
 
-    crawled_this_run = 0
-    saved_articles_this_run = 0
+    inspected = 0
+    added = 0
 
-    while pending and crawled_this_run < MAX_CRAWL_PER_RUN:
+    while pending and inspected < MAX_CRAWL_PER_RUN:
         if time.time() - start_ts > TIME_BUDGET_SEC:
-            print("[Crawler] 达到单轮时间预算上限，安全保存退出。")
+            print("[Crawler] 达到时间预算上限，安全保存退出。")
             break
 
         url = pending.pop(0)
         seen_queue.discard(url)
-
-        if url in crawled_urls or url in quarantine:
+        if url in collected_urls or url in excluded_urls:
             continue
 
-        html = fetch_html(session, url)
-        crawled_this_run += 1
+        html = fetch_text(session, url)
+        inspected += 1
 
         if not html:
             cnt = fail_counts.get(url, 0) + 1
             fail_counts[url] = cnt
             if cnt >= 3:
-                quarantine.add(url)
-                print(f"[Crawler] 隔离死链 (失败3次): {url}")
+                excluded_urls.add(url)
+                append_jsonl(EXCLUDED_JSONL, {"url": url, "reason": "http_fail_3x", "ts": datetime.now(timezone.utc).isoformat()})
             else:
                 pending.append(url)
                 seen_queue.add(url)
             continue
 
-        article, links = extract_clean_article(html, url)
-
+        article, links = parse_page(html, url)
         for lk in links:
-            if lk not in crawled_urls and lk not in quarantine and lk not in seen_queue:
-                pending.append(lk)
-                seen_queue.add(lk)
+            if lk not in collected_urls and lk not in excluded_urls:
+                push_queue(pending, seen_queue, lk)
 
         if article:
-            if article["content_hash"] in content_hashes:
-                crawled_urls[url] = "DUPLICATE_SKIPPED"
+            c_hash = hashlib.sha256(article["content"].encode("utf-8")).hexdigest()
+            if c_hash in content_hashes:
+                excluded_urls.add(url)
+                append_jsonl(EXCLUDED_JSONL, {"url": url, "reason": "duplicate_content", "ts": datetime.now(timezone.utc).isoformat()})
             else:
-                out_file = ARTICLES_DIR / f"{article['url_hash']}.json"
-                atomic_write_json(out_file, article)
-                crawled_urls[url] = article["url_hash"]
-                content_hashes.add(article["content_hash"])
-                saved_articles_this_run += 1
-                print(f"[Crawler] 入库 ({saved_articles_this_run}): {article['title']} ({article['char_count']}字)")
+                append_jsonl(ARTICLES_JSONL, article)
+                collected_urls.add(url)
+                content_hashes.add(c_hash)
+                added += 1
+                print(f"[Crawler] +{added} | {article['title']} ({len(article['content'])}字)")
         else:
-            crawled_urls[url] = "NAV_OR_SHORT_SKIPPED"
+            if is_article_url(url):
+                excluded_urls.add(url)
+                append_jsonl(EXCLUDED_JSONL, {"url": url, "reason": "short_or_empty", "ts": datetime.now(timezone.utc).isoformat()})
 
-        if crawled_this_run % 10 == 0:
-            state["pending_urls"] = pending
-            state["crawled_urls"] = crawled_urls
-            state["content_hashes"] = list(content_hashes)
-            state["fail_counts"] = fail_counts
-            state["quarantine_urls"] = list(quarantine)
-            state["last_run_utc"] = datetime.now(timezone.utc).isoformat()
+        if added > 0 and added % 5 == 0:
+            state.update({
+                "pending_urls": pending[:5000],
+                "fail_counts": fail_counts,
+                "total_collected": len(collected_urls),
+                "total_excluded": len(excluded_urls),
+                "last_crawl_utc": datetime.now(timezone.utc).isoformat(),
+            })
             atomic_write_json(STATE_FILE, state)
 
-        time.sleep(random.uniform(0.8, 1.8))
+        time.sleep(random.uniform(0.7, 1.5))
 
-    state["pending_urls"] = pending
-    state["crawled_urls"] = crawled_urls
-    state["content_hashes"] = list(content_hashes)
-    state["fail_counts"] = fail_counts
-    state["quarantine_urls"] = list(quarantine)
-    state["last_run_utc"] = datetime.now(timezone.utc).isoformat()
+    now_iso = datetime.now(timezone.utc).isoformat()
+    state.update({
+        "pending_urls": pending[:5000],
+        "fail_counts": fail_counts,
+        "total_collected": len(collected_urls),
+        "total_excluded": len(excluded_urls),
+        "last_crawl_utc": now_iso,
+    })
     atomic_write_json(STATE_FILE, state)
-    print(f"[Crawler] 完成本轮: 巡检 {crawled_this_run} 页, 新增有效文章 {saved_articles_this_run} 篇, 待抓队列剩余 {len(pending)}。")
+    append_jsonl(MASTER_JSONL, {
+        "ts": now_iso,
+        "stage": "crawl",
+        "inspected": inspected,
+        "added": added,
+        "total_collected": len(collected_urls),
+        "queue_remaining": len(pending),
+    })
+    print(f"[Crawler] 本轮结束: 巡检 {inspected} 页, 新增 {added} 篇 (累计 {len(collected_urls)} 篇), 队列剩余 {len(pending)}。")
 
 
 if __name__ == "__main__":

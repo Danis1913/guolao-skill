@@ -1,5 +1,6 @@
 __pycache__/
 *.py[cod]
+*.log
 *.tmp
 .env
 .DS_Store

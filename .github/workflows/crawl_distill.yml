@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       force_compile:
-        description: "是否强制重新编译完整 SKILL.md (true/false)"
+        description: "是否强制重新编译双轨规则库与 SKILL.md (true/false)"
         required: false
         default: "false"
 
@@ -41,13 +41,13 @@ jobs:
 
       - name: Run incremental crawler
         env:
-          TARGET_BASE_URL: "https://www.guolaoxing.com"
-          MAX_CRAWL_PER_RUN: "45"
+          TARGET_BASE_URL: "https://guolaoxing.com"
+          MAX_CRAWL_PER_RUN: "50"
           CRAWL_TIME_BUDGET_SEC: "600"
         run: |
           python zhaojiantiqu.py
 
-      - name: Run Map-Reduce Gemini distillation
+      - name: Run dual-track Gemini distillation
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: "gemini-2.5-flash"
@@ -63,22 +63,14 @@ jobs:
           git config user.name "guolao-bot[bot]"
           git config user.email "guolao-bot[bot]@users.noreply.github.com"
 
-          mkdir -p data/articles
-          git add crawler_state.json SKILL.md data/
+          git add crawler_state.json SKILL.md rules/ articles_clean.jsonl cases_index.jsonl excluded_log.jsonl master_log.jsonl
 
           if git diff --cached --quiet; then
             echo "本轮无新增数据或规则变更，跳过提交。"
             exit 0
           fi
 
-          SUMMARY=$(python -c '
-          import json
-          try:
-              s = json.load(open("crawler_state.json", encoding="utf-8"))
-              print(f"crawled={len(s.get(\"crawled_urls\", {}))} distilled={len(s.get(\"distilled_hashes\", []))} rules={s.get(\"total_rules\", 0)} queue={len(s.get(\"pending_urls\", []))}")
-          except Exception:
-              print("state updated")
-          ')
+          SUMMARY=$(python -c 'import json; s=json.load(open("crawler_state.json",encoding="utf-8")); print("collected=%s distilled=%s A=%s B=%s queue=%s" % (s.get("total_collected",0), s.get("total_distilled",0), s.get("track_a_rules",0), s.get("track_b_rules",0), len(s.get("pending_urls",[]))))')
 
           git commit -m "chore(distill): auto-sync [${SUMMARY}]"
 

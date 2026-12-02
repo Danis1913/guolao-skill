@@ -1,10 +1,10 @@
-import hashlib
 import json
 import os
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Literal, Set
+from typing import Dict, List, Literal, Optional, Set
 
 from google import genai
 from google.genai import errors, types
@@ -15,307 +15,346 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 MAX_DISTILL_ARTICLES = int(os.getenv("MAX_DISTILL_ARTICLES", "32"))
 BATCH_SIZE = int(os.getenv("BATCH_SIZE", "4"))
 TIME_BUDGET_SEC = int(os.getenv("DISTILL_TIME_BUDGET_SEC", "900"))
-FORCE_COMPILE = os.getenv("FORCE_COMPILE", "false").lower() == "true"
 
 STATE_FILE = Path("crawler_state.json")
-ARTICLES_DIR = Path("data/articles")
-RULES_JSONL = Path("data/distilled_rules.jsonl")
+ARTICLES_JSONL = Path("articles_clean.jsonl")
+CASES_JSONL = Path("cases_index.jsonl")
+MASTER_JSONL = Path("master_log.jsonl")
 SKILL_FILE = Path("SKILL.md")
-
-MAX_CHARS_PER_ARTICLE = 3800
-COMPILE_THRESHOLD_NEW_RULES = 20
-
-
-class AstrologyRule(BaseModel):
-    category: Literal[
-        "定格局与强弱",
-        "宫位与星曜组合",
-        "行限与流年应期",
-        "实战断事案例",
-        "避忌与制化法则",
-    ] = Field(description="规则所属的果老星宗/七政四余核心分析维度")
-    stars_and_palaces: List[str] = Field(
-        description="涉及的星曜、神煞与十二宫位标签，如 ['太阳', '官禄宫', '火星', '化禄']"
-    )
-    condition: str = Field(
-        description="触发该断法的精确星盘条件（庙旺陷弱、同宫、三方四正、克战或行限引动）"
-    )
-    mechanism: str = Field(
-        description="果老星宗/七政四余生克制化与度主恩仇难原理，简明扼要"
-    )
-    prediction: str = Field(
-        description="具体吉凶断语、现实事件显象及流年/流月应期判断标准"
-    )
-    weight: int = Field(
-        ge=1, le=5, description="规则确定性与实战权重（1=泛论，3=明确口诀，5=经文铁律或实盘验证）"
-    )
+TRACK_A_MD = Path("rules/track_a_macro_market.md")
+TRACK_B_MD = Path("rules/track_b_personal.md")
+MAX_CHARS_PER_ARTICLE = 3500
 
 
-class BatchDistillOutput(BaseModel):
-    rules: List[AstrologyRule]
+class DistilledRuleItem(BaseModel):
+    article_index: int = Field(description="对应输入批次中的文章编号（1 到 N）")
+    track: Literal["Track A", "Track B"] = Field(description="Track A=宏观政经/天象气候/金融周期；Track B=个人命盘/格局/行限流年/六亲事业健康")
+    section: str = Field(description="Track B 填：个人本命与格局 或 个人行限与流年应期；Track A 填：宏观局势与政经、金融市场与商品周期 或 天象气候与灾异")
+    trigger: str = Field(description="【触发星象】精确的星曜、宫位、度主、神煞或行限组合条件")
+    precondition: str = Field(description="【生效前提】庙旺陷弱、生克制化、喜忌或季节昼夜前提条件")
+    verdict: str = Field(description="【核心断语】明确的吉凶结论与现实事件显象")
+    timing_and_boundary: str = Field(description="【应期与失效边界】流年/流月应期触发点及破格/失效条件")
 
 
-EXTRACTION_SYSTEM_PROMPT = """你是精通《果老星宗》与七政四余的古典占星规则提炼专家。
-任务：从输入的占星文章批次中，仅提取**可操作、可验证、能直接用于星盘解析与流年吉凶预测**的硬核技法与断语。
-严格要求：
-1. 剔除所有寒暄、泛泛而谈的哲学感慨、历史掌故和重复废话，最大限度压缩输出冗余。
-2. 每条规则必须包含明确的【星盘条件 -> 生克原理 -> 具体断语与应期】，若原文无实质断法则返回空列表。
-3. 保留专业术语（如：升殿、入庙、失陷、恩用仇难、洞微大限、流年太岁、化曜、神煞等）。"""
+class DistilledCaseItem(BaseModel):
+    article_index: int = Field(description="对应输入批次中的文章编号（1 到 N）")
+    track: Literal["Track A", "Track B"] = Field(description="Track A 或 Track B")
+    chart_factors: str = Field(description="案例关键星盘配置与行限要素摘要")
+    outcome: str = Field(description="案例实际应验结果与发生时间")
+    key_rule: str = Field(description="该案例印证的核心果老星宗断法口诀")
+
+
+class BatchDistillResponse(BaseModel):
+    rules: List[DistilledRuleItem] = Field(default_factory=list)
+    cases: List[DistilledCaseItem] = Field(default_factory=list)
+
+
+SYSTEM_PROMPT = """你是精通《果老星宗》与七政四余的古典占星知识蒸馏引擎。
+任务：从输入的占星文章批次中提炼可验证、可直接用于解盘与预测的五元组规则，以及文中包含的真实已验案例。
+要求：
+1. 严格区分轨道：国家政经、天象灾异、金融市场周期归入 Track A；个人命盘格局、六亲、事业财运、婚姻健康及洞微大限流年应期归入 Track B。
+2. 剔除所有寒暄与重复废话，仅保留硬核断法；若某篇文章无实质断法或无具体案例，对应列表留空即可。
+3. 保留果老星宗专业术语（升殿、入庙、失陷、恩用仇难、洞微大限、流年太岁、化曜、神煞等）。"""
 
 
 def atomic_write_json(path: Path, payload: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_suffix(path.suffix + ".tmp")
-    with open(tmp_path, "w", encoding="utf-8") as f:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
-    os.replace(tmp_path, path)
+    os.replace(tmp, path)
 
 
-def atomic_write_text(path: Path, content: str) -> None:
+def atomic_write_text(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_suffix(path.suffix + ".tmp")
-    with open(tmp_path, "w", encoding="utf-8") as f:
-        f.write(content)
-    os.replace(tmp_path, path)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)
 
 
-def load_state() -> dict:
-    if not STATE_FILE.exists():
-        return {}
-    with open(STATE_FILE, "r", encoding="utf-8") as f:
-        data = json.load(f)
-    if not isinstance(data.get("distilled_hashes"), list):
-        data["distilled_hashes"] = []
-    if not isinstance(data.get("article_fail_counts"), dict):
-        data["article_fail_counts"] = {}
-    data.setdefault("total_rules", 0)
-    data.setdefault("rules_since_compile", 0)
-    return data
+def append_jsonl(path: Path, record: dict) -> None:
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+        f.flush()
 
 
-def rule_fingerprint(rule: dict) -> str:
-    key = f"{rule['category']}|{rule['condition'][:28]}|{rule['prediction'][:28]}"
-    return hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
+def norm_url(u: str) -> str:
+    return re.sub(r"^https?://(www\.)?", "https://", u.strip().rstrip("/"), flags=re.IGNORECASE)
 
 
-def load_existing_rules() -> List[dict]:
-    if not RULES_JSONL.exists():
-        return []
-    rules: List[dict] = []
-    with open(RULES_JSONL, "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if line:
+def bootstrap_distilled_urls(state: dict) -> Set[str]:
+    """联合历史日志、案例库与双轨规则文件，无损恢复已蒸馏 URL 基线。"""
+    distilled: Set[str] = {norm_url(u) for u in state.get("distilled_urls", []) if isinstance(u, str)}
+
+    for p in (CASES_JSONL, MASTER_JSONL):
+        if not p.exists():
+            continue
+        with open(p, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
                 try:
-                    rules.append(json.loads(line))
+                    obj = json.loads(line)
                 except json.JSONDecodeError:
                     continue
-    return rules
+                if isinstance(obj.get("url"), str) and obj["url"]:
+                    distilled.add(norm_url(obj["url"]))
 
-
-def append_unique_rules(new_rules: List[dict], existing_fps: Set[str]) -> int:
-    RULES_JSONL.parent.mkdir(parents=True, exist_ok=True)
-    added = 0
-    with open(RULES_JSONL, "a", encoding="utf-8") as f:
-        for r in new_rules:
-            fp = rule_fingerprint(r)
-            if fp in existing_fps:
-                continue
-            r["fingerprint"] = fp
-            f.write(json.dumps(r, ensure_ascii=False) + "\n")
-            existing_fps.add(fp)
-            added += 1
-    return added
-
-
-def compile_skill_markdown(rules: List[dict], distilled_article_count: int) -> None:
-    categories = [
-        "定格局与强弱",
-        "宫位与星曜组合",
-        "行限与流年应期",
-        "避忌与制化法则",
-        "实战断事案例",
-    ]
-    grouped: dict[str, List[dict]] = {c: [] for c in categories}
-    for r in rules:
-        cat = r.get("category", "宫位与星曜组合")
-        grouped.setdefault(cat, []).append(r)
-
-    for cat in grouped:
-        grouped[cat].sort(key=lambda x: x.get("weight", 1), reverse=True)
-
-    now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    lines: List[str] = [
-        "# 果老星宗与七政四余实战解盘及预测技能书 (`guolao-skill`)",
-        "",
-        f"> **知识库状态**：已蒸馏 `{distilled_article_count}` 篇文献 | 提炼去重核心断法 `{len(rules)}` 条 | 最后编译：`{now_str}`",
-        "",
-        "## 一、 标准化星盘解析与流年预测执行协议（AI 读盘强制工作流）",
-        "",
-        "当用户提供出生时间/星盘配置（命宫、十二宫主星、七政四余落宫度数、神煞、大限与流年）请求**解盘或预测**时，必须严格按以下四步输出：",
-        "",
-        "1. **第一步：定格局与命主强弱**",
-        "   * 锁定命宫、身宫及命度主星，核查七政（日月水火木金土）与四余（罗计孛气）的**庙旺、升殿、入垣、失陷**状态。",
-        "   * 判定命主得令与否，识别全盘核心用神（恩星/用星）与忌神（仇星/难星）。",
-        "2. **第二步：十二宫象义与克战拆解**",
-        "   * 针对用户所问事项（事业官禄、正偏财帛、婚姻夫妻、健康疾厄），提取对应宫位主星、同宫星曜及三方四正对照星。",
-        "   * 检索下方《第二章》与《第四章》匹配规则，明确指出“生克制化链条”（谁生谁、谁克谁、有无通关解救）。",
-        "3. **第三步：大限与流年应期推演（吉凶触发器）**",
-        "   * 结合当前所行**洞微大限**与**流年太岁/流年飞星**，核查是否引动原局忌星或激活贵人禄马，给出明确的时间窗口与事件显象。",
-        "4. **第四步：结构化预测结论与趋避建议**",
-        "   * 严格按`【原局定性】->【当前行限】->【关键应期】->【实操趋避】`四段式输出。",
-        "",
-        "---",
-        "",
-        "## 二、 核心蒸馏法则库（按占星推演维度索引）",
-        "",
-    ]
-
-    for idx, cat in enumerate(categories, start=1):
-        cat_rules = grouped.get(cat, [])
-        lines.append(f"### {idx}. {cat}（共 {len(cat_rules)} 条）")
-        lines.append("")
-        if not cat_rules:
-            lines.append("*（持续蒸馏积累中...）*")
-            lines.append("")
+    for md in (TRACK_A_MD, TRACK_B_MD):
+        if not md.exists():
             continue
-        for r in cat_rules:
-            tags = " / ".join(r.get("stars_and_palaces", []))
-            stars_badge = f"`[{tags}]` " if tags else ""
-            w = "★" * int(r.get("weight", 3))
-            lines.append(f"- {stars_badge}**条件**：{r['condition']}（{w}）")
-            lines.append(f"  * **原理**：{r['mechanism']}")
-            lines.append(f"  * **断语与应期**：{r['prediction']}")
-        lines.append("")
+        text = md.read_text(encoding="utf-8")
+        for m in re.findall(r"\*来源\*：\[[^\]]*\]\((https?://[^)]+)\)", text):
+            distilled.add(norm_url(m))
 
-    atomic_write_text(SKILL_FILE, "\n".join(lines))
-    print(f"[Distill] 已编译生成最新 SKILL.md（共 {len(rules)} 条规则）。")
+    legacy_count = int(state.get("total_distilled", 0) or 0)
+    if legacy_count > 0 and ARTICLES_JSONL.exists() and len(distilled) < legacy_count:
+        with open(ARTICLES_JSONL, "r", encoding="utf-8") as f:
+            for idx, line in enumerate(f):
+                if idx >= legacy_count:
+                    break
+                try:
+                    obj = json.loads(line.strip())
+                    if obj.get("url"):
+                        distilled.add(norm_url(obj["url"]))
+                except Exception:
+                    continue
+    return distilled
 
 
-def distill_batch(client: genai.Client, articles: List[dict]) -> List[dict]:
-    blocks: List[str] = []
-    for i, art in enumerate(articles, start=1):
-        truncated_text = art["clean_text"][:MAX_CHARS_PER_ARTICLE]
-        blocks.append(f"=== 文章 {i}：《{art['title']}》 ===\n{truncated_text}")
-    user_prompt = "\n\n".join(blocks)
+def _route_section(raw_sec: str, section_order: List[str]) -> str:
+    s = raw_sec.strip()
+    if s in section_order:
+        return s
+    for existing in section_order:
+        if s and (s in existing or existing in s):
+            return existing
+    if any(k in s for k in ("行限", "流年", "应期", "大限", "太岁")):
+        for existing in section_order:
+            if "行限" in existing or "流年" in existing:
+                return existing
+    if any(k in s for k in ("金融", "市场", "商品", "股市", "经济")):
+        for existing in section_order:
+            if "金融" in existing or "市场" in existing:
+                return existing
+    if any(k in s for k in ("天象", "气候", "灾", "气象")):
+        for existing in section_order:
+            if "天象" in existing or "气候" in existing:
+                return existing
+    return section_order[0]
 
-    response = client.models.generate_content(
+
+def update_track_markdown(md_path: Path, new_rules: List[dict], default_h1: str, default_section: str) -> int:
+    raw_lines = md_path.read_text(encoding="utf-8").splitlines() if md_path.exists() else [f"# {default_h1}（共 0 条）", ""]
+    h1_base = default_h1
+    preamble: List[str] = []
+    sections: Dict[str, List[str]] = {}
+    section_order: List[str] = []
+    current_sec: Optional[str] = None
+
+    for line in raw_lines:
+        if line.startswith("# ") and current_sec is None and not preamble:
+            h1_base = re.sub(r"（共\s*\d+\s*条）\s*$", "", line[2:].strip())
+            continue
+        m_sec = re.match(r"^##\s+(.+?)(?:（共\s*\d+\s*条）)?\s*$", line.strip())
+        if m_sec:
+            current_sec = m_sec.group(1).strip()
+            if current_sec not in sections:
+                sections[current_sec] = []
+                section_order.append(current_sec)
+            continue
+        if current_sec is None:
+            preamble.append(line)
+        else:
+            sections[current_sec].append(line)
+
+    if not section_order:
+        sections[default_section] = []
+        section_order.append(default_section)
+
+    existing_triggers: Set[str] = set()
+    for sec_lines in sections.values():
+        for ln in sec_lines:
+            m_tr = re.search(r"\*\*【触发星象】\*\*[：:]\s*(.+)", ln)
+            if m_tr:
+                existing_triggers.add(m_tr.group(1).strip()[:36])
+
+    for r in new_rules:
+        trig_key = r["trigger"].strip()[:36]
+        if not trig_key or trig_key in existing_triggers:
+            continue
+        existing_triggers.add(trig_key)
+        target_sec = _route_section(r.get("section", ""), section_order)
+        block = [
+            f"- **【触发星象】**：{r['trigger'].strip()}",
+            f"  - **生效前提**：{r['precondition'].strip()}",
+            f"  - **核心断语**：{r['verdict'].strip()}",
+            f"  - **应期与失效边界**：{r['timing_and_boundary'].strip()}",
+            f"  - *来源*：[{r['title']}]({r['url']})",
+        ]
+        if sections[target_sec] and sections[target_sec][-1].strip() != "":
+            sections[target_sec].append("")
+        sections[target_sec].extend(block)
+
+    total_rules = 0
+    out_lines: List[str] = ["", *preamble]
+    for sec in section_order:
+        sec_lines = sections[sec]
+        count = sum(1 for ln in sec_lines if ln.lstrip().startswith("- **【触发星象】**"))
+        total_rules += count
+        if out_lines and out_lines[-1].strip() != "":
+            out_lines.append("")
+        out_lines.append(f"## {sec}（共 {count} 条）")
+        out_lines.append("")
+        trimmed = list(sec_lines)
+        while trimmed and trimmed[0].strip() == "":
+            trimmed.pop(0)
+        while trimmed and trimmed[-1].strip() == "":
+            trimmed.pop()
+        out_lines.extend(trimmed)
+        out_lines.append("")
+
+    out_lines[0] = f"# {h1_base}（共 {total_rules} 条）"
+    atomic_write_text(md_path, "\n".join(out_lines).rstrip() + "\n")
+    return total_rules
+
+
+def sync_skill_status(distilled_count: int, track_a_count: int, track_b_count: int, cases_count: int) -> None:
+    if not SKILL_FILE.exists():
+        return
+    text = SKILL_FILE.read_text(encoding="utf-8")
+    now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    status_line = (
+        f"> **实时知识库规模**：已蒸馏 `{distilled_count}` 篇文献 | "
+        f"Track A 宏观金融 `{track_a_count}` 条 | "
+        f"Track B 个人命盘 `{track_b_count}` 条 | "
+        f"案例 `{cases_count}` 例（更新：`{now_str}`）"
+    )
+    if "> **实时知识库规模**：" in text:
+        text = re.sub(r"> \*\*实时知识库规模\*\*：.*", status_line, text, count=1)
+    else:
+        lines = text.splitlines()
+        idx = 1 if lines and lines[0].startswith("# ") else 0
+        lines[idx + 1 : idx + 1] = ["", status_line]
+        text = "\n".join(lines) + "\n"
+    atomic_write_text(SKILL_FILE, text)
+
+
+def load_pending_articles(distilled_urls: Set[str], fail_counts: Dict[str, int]) -> List[dict]:
+    if not ARTICLES_JSONL.exists():
+        return []
+    pending: List[dict] = []
+    with open(ARTICLES_JSONL, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                art = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            u = norm_url(art.get("url", ""))
+            if not u or u in distilled_urls or fail_counts.get(u, 0) >= 3:
+                continue
+            pending.append(art)
+    return pending
+
+
+def distill_batch(client: genai.Client, batch: List[dict]) -> BatchDistillResponse:
+    parts: List[str] = []
+    for idx, art in enumerate(batch, start=1):
+        snippet = art.get("content", "")[:MAX_CHARS_PER_ARTICLE]
+        parts.append(f"=== 文章 {idx} | 标题：《{art.get('title', '')}》 ===\n{snippet}")
+    resp = client.models.generate_content(
         model=GEMINI_MODEL,
-        contents=user_prompt,
+        contents="\n\n".join(parts),
         config=types.GenerateContentConfig(
-            system_instruction=EXTRACTION_SYSTEM_PROMPT,
+            system_instruction=SYSTEM_PROMPT,
             response_mime_type="application/json",
-            response_schema=BatchDistillOutput,
+            response_schema=BatchDistillResponse,
             temperature=0.15,
         ),
     )
-
-    if not response.text:
-        return []
-    parsed = json.loads(response.text)
-    raw_rules = parsed.get("rules", [])
-    source_titles = [a["title"] for a in articles]
-    for r in raw_rules:
-        r["sources"] = source_titles
-    return raw_rules
+    return BatchDistillResponse.model_validate_json(resp.text) if resp.text else BatchDistillResponse()
 
 
 def main() -> None:
     start_ts = time.time()
-    state = load_state()
-    if not state:
-        print("[Distill] 未找到 crawler_state.json，跳过蒸馏。")
+    force_compile = os.getenv("FORCE_COMPILE", "false").lower() == "true"
+    state = json.loads(STATE_FILE.read_text(encoding="utf-8")) if STATE_FILE.exists() else {}
+    distilled_urls = bootstrap_distilled_urls(state)
+    fail_counts: Dict[str, int] = state.get("distill_fail_counts", {})
+    pending_all = load_pending_articles(distilled_urls, fail_counts)
+    target_pool = pending_all[:MAX_DISTILL_ARTICLES]
+
+    if not target_pool and not force_compile:
+        print(f"[Distill] 当前无新增待蒸馏文章（已蒸馏基线: {len(distilled_urls)} 篇）。")
+        state.update({"distilled_urls": sorted(distilled_urls), "total_distilled": len(distilled_urls)})
+        atomic_write_json(STATE_FILE, state)
+        return
+    if target_pool and not GEMINI_API_KEY:
+        print("[Distill] 未检测到 GEMINI_API_KEY，跳过模型调用。")
         return
 
-    distilled_set: Set[str] = set(state.get("distilled_hashes", []))
-    fail_counts: dict = state.get("article_fail_counts", {})
-    existing_rules = load_existing_rules()
-    existing_fps: Set[str] = {
-        r.get("fingerprint") or rule_fingerprint(r) for r in existing_rules
-    }
+    client = genai.Client(api_key=GEMINI_API_KEY) if target_pool else None
+    processed, new_a, new_b = 0, [], []
 
-    pending_articles: List[dict] = []
-    if ARTICLES_DIR.exists():
-        for file_path in sorted(ARTICLES_DIR.glob("*.json")):
-            uhash = file_path.stem
-            if uhash in distilled_set or fail_counts.get(uhash, 0) >= 3:
-                continue
-            try:
-                with open(file_path, "r", encoding="utf-8") as f:
-                    art = json.load(f)
-                pending_articles.append(art)
-            except Exception:
-                fail_counts[uhash] = 3
-
-    target_articles = pending_articles[:MAX_DISTILL_ARTICLES]
-    if not target_articles:
-        print("[Distill] 当前无新增待蒸馏文章。")
-        if FORCE_COMPILE or not SKILL_FILE.exists():
-            compile_skill_markdown(existing_rules, len(distilled_set))
-            state["rules_since_compile"] = 0
-            atomic_write_json(STATE_FILE, state)
-        return
-
-    if not GEMINI_API_KEY:
-        print("[Distill] 警告：未配置 GEMINI_API_KEY，跳过模型蒸馏。")
-        return
-
-    client = genai.Client(api_key=GEMINI_API_KEY)
-    new_rules_added_total = 0
-
-    for i in range(0, len(target_articles), BATCH_SIZE):
+    for i in range(0, len(target_pool), BATCH_SIZE):
         if time.time() - start_ts > TIME_BUDGET_SEC:
-            print("[Distill] 达到单轮时间预算，安全保存当前进度。")
+            print("[Distill] 达到时间预算上限，安全保存当前进度。")
             break
-
-        batch = target_articles[i : i + BATCH_SIZE]
-        batch_hashes = [a["url_hash"] for a in batch]
-
+        batch = target_pool[i : i + BATCH_SIZE]
         try:
-            extracted = distill_batch(client, batch)
-            added = append_unique_rules(extracted, existing_fps)
-            new_rules_added_total += added
-
-            for h in batch_hashes:
-                distilled_set.add(h)
-
-            state["distilled_hashes"] = list(distilled_set)
-            state["total_rules"] = len(existing_fps)
-            state["rules_since_compile"] = state.get("rules_since_compile", 0) + added
-            state["article_fail_counts"] = fail_counts
+            parsed = distill_batch(client, batch)
+            for r in parsed.rules:
+                if 1 <= r.article_index <= len(batch):
+                    src = batch[r.article_index - 1]
+                    item = {**r.model_dump(), "url": src["url"], "title": src.get("title", src["url"])}
+                    (new_a if r.track == "Track A" else new_b).append(item)
+            for c in parsed.cases:
+                if 1 <= c.article_index <= len(batch):
+                    src = batch[c.article_index - 1]
+                    append_jsonl(CASES_JSONL, {
+                        "url": src["url"], "title": src.get("title", src["url"]),
+                        "track": c.track, "chart_factors": c.chart_factors,
+                        "outcome": c.outcome, "key_rule": c.key_rule,
+                    })
+            now_iso = datetime.now(timezone.utc).isoformat()
+            for art in batch:
+                distilled_urls.add(norm_url(art["url"]))
+                append_jsonl(MASTER_JSONL, {"ts": now_iso, "stage": "distill", "url": art["url"], "status": "ok"})
+                processed += 1
+            state.update({"distilled_urls": sorted(distilled_urls), "total_distilled": len(distilled_urls), "distill_fail_counts": fail_counts})
             atomic_write_json(STATE_FILE, state)
-            print(f"[Distill] 批次完成 ({len(batch)} 篇) -> 新增 {added} 条去重规则，累计 {len(existing_fps)} 条。")
-
+            print(f"[Distill] 批次完成 (+{len(batch)} 篇) -> 累计已蒸馏 {len(distilled_urls)} 篇。")
             time.sleep(2.5)
-
         except errors.APIError as e:
             if getattr(e, "code", None) == 429:
-                print("[Distill] 触发 Gemini 429 速率限制，已保存当前全部进度，下个周期自动续跑。")
+                print("[Distill] 触发 Gemini 429 限流，已安全保存进度，下个周期自动续跑。")
                 break
-            print(f"[Distill] API 异常 ({e})，记录批次失败计数。")
-            for h in batch_hashes:
-                fail_counts[h] = fail_counts.get(h, 0) + 1
-            state["article_fail_counts"] = fail_counts
+            for art in batch:
+                u = norm_url(art["url"])
+                fail_counts[u] = fail_counts.get(u, 0) + 1
+            state["distill_fail_counts"] = fail_counts
             atomic_write_json(STATE_FILE, state)
+            print(f"[Distill] API 异常: {e}")
         except Exception as e:
-            print(f"[Distill] 解析异常 ({e})，记录批次失败计数。")
-            for h in batch_hashes:
-                fail_counts[h] = fail_counts.get(h, 0) + 1
-            state["article_fail_counts"] = fail_counts
+            for art in batch:
+                u = norm_url(art["url"])
+                fail_counts[u] = fail_counts.get(u, 0) + 1
+            state["distill_fail_counts"] = fail_counts
             atomic_write_json(STATE_FILE, state)
+            print(f"[Distill] 解析异常: {e}")
 
-    remaining_after = len(pending_articles) - len(target_articles)
-    if (
-        FORCE_COMPILE
-        or not SKILL_FILE.exists()
-        or state.get("rules_since_compile", 0) >= COMPILE_THRESHOLD_NEW_RULES
-        or (remaining_after <= 0 and new_rules_added_total > 0)
-    ):
-        all_rules = load_existing_rules()
-        compile_skill_markdown(all_rules, len(distilled_set))
-        state["rules_since_compile"] = 0
-        state["total_rules"] = len(all_rules)
+    if processed > 0 or force_compile:
+        count_a = update_track_markdown(TRACK_A_MD, new_a, "Track A | 宏观事件与金融周期规则库", "宏观局势与政经")
+        count_b = update_track_markdown(TRACK_B_MD, new_b, "Track B | 个人命盘规则库", "个人本命与格局")
+        cases_total = sum(1 for ln in open(CASES_JSONL, "r", encoding="utf-8") if ln.strip()) if CASES_JSONL.exists() else 0
+        state.update({"track_a_rules": count_a, "track_b_rules": count_b, "total_cases": cases_total, "last_distill_utc": datetime.now(timezone.utc).isoformat()})
         atomic_write_json(STATE_FILE, state)
+        sync_skill_status(len(distilled_urls), count_a, count_b, cases_total)
+        print(f"[Distill] 规则库编译完成: Track A={count_a} 条, Track B={count_b} 条, 案例={cases_total} 例。")
 
 
 if __name__ == "__main__":
