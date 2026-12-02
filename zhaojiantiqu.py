@@ -31,36 +31,16 @@ USER_AGENT = (
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
-MEMBER_ONLY_PATTERNS = [
-    "此内容仅限",
-    "本内容需",
-    "该内容仅",
-    "仅限会员",
-    "仅对会员",
-    "会员可见",
-    "VIP可见",
-    "登录后查看",
-    "请先登录",
-    "付费查看",
-    "付费阅读",
-    "购买后查看",
-    "赞助后查看",
-    "密码保护",
-    "输入密码查看",
+MEMBER_ONLY_PATTERNS = (
+    "此内容仅限", "本内容需", "该内容仅", "仅限会员", "仅对会员",
+    "会员可见", "VIP可见", "登录后查看", "请先登录", "付费查看",
+    "付费阅读", "购买后查看", "赞助后查看", "密码保护", "输入密码查看",
     "升级会员后查看",
-]
+)
 
 NOISE_TOKENS = (
-    "comments",
-    "comment-list",
-    "respond",
-    "sidebar",
-    "widget",
-    "related-posts",
-    "post-navigation",
-    "nav-links",
-    "breadcrumb",
-    "social-share",
+    "comments", "comment-list", "respond", "sidebar", "widget",
+    "related-posts", "post-navigation", "nav-links", "breadcrumb", "social-share",
 )
 
 SKIP_EXTENSIONS = (".xml", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".pdf", ".zip")
@@ -104,9 +84,14 @@ def natural_key(text: str) -> list[int | str]:
     return [int(tok) if tok.isdigit() else tok for tok in re.split(r"(\d+)", text)]
 
 
+def extract_locs(xml_text: str) -> list[str]:
+    cleaned = xml_text.replace("<![CDATA[", "").replace("]]>", "")
+    return re.findall(r"<loc>\s*(https?://[^<\s]+)\s*</loc>", cleaned)
+
+
 def discover_sitemap_urls() -> list[str]:
     idx_xml = http_get(SITEMAP_INDEX_URL)
-    sub_maps = re.findall(r"<loc>\s*(https?://[^<\s]+\.xml)\s*</loc>", idx_xml)
+    sub_maps = [u for u in extract_locs(idx_xml) if u.lower().endswith(".xml")]
     post_maps = [m for m in sub_maps if "post-sitemap" in m.lower()] or [
         m for m in sub_maps if "post" in m.lower()
     ]
@@ -120,7 +105,7 @@ def discover_sitemap_urls() -> list[str]:
         except Exception as exc:
             print(f"[Sitemap WARN] {sm}: {exc}", flush=True)
             continue
-        for raw in re.findall(r"<loc>\s*(https?://[^<\s]+)\s*</loc>", xml):
+        for raw in extract_locs(xml):
             nu = norm_url(raw)
             if (
                 nu.startswith("https://guolaoxing.com/")
@@ -196,8 +181,7 @@ class _FallbackExtractor(HTMLParser):
 def clean_text(raw: str) -> str:
     text = html.unescape(raw or "")
     lines = [re.sub(r"[ \t\u3000]+", " ", ln).strip() for ln in text.splitlines()]
-    lines = [ln for ln in lines if ln]
-    return "\n".join(lines)
+    return "\n".join(ln for ln in lines if ln)
 
 
 def parse_article(page_html: str) -> tuple[str, str, str]:
@@ -260,15 +244,13 @@ def parse_article(page_html: str) -> tuple[str, str, str]:
             if any(tok in cls_id for tok in NOISE_TOKENS):
                 el.decompose()
 
-        content = clean_text(container.get_text("\n"))
-        return title, date_str, content
+        return title, date_str, clean_text(container.get_text("\n"))
 
     parser = _FallbackExtractor()
     parser.feed(page_html)
     title = clean_text("".join(parser.h1_parts) or "".join(parser.title_parts))
     title = re.sub(r"\s*[-–|｜_]\s*果老星.*$", "", title).strip()
-    content = clean_text("".join(parser.body_parts))
-    return title, date_str, content
+    return title, date_str, clean_text("".join(parser.body_parts))
 
 
 def detect_exclusion_reason(content: str) -> str | None:
@@ -314,7 +296,6 @@ def main() -> None:
     )
 
     session_collected = 0
-    session_excluded = 0
     total_collected = len(collected_urls)
     total_excluded = len(excluded_urls)
 
@@ -335,19 +316,10 @@ def main() -> None:
                 }
                 with EXCLUDED_PATH.open("a", encoding="utf-8") as ef:
                     ef.write(json.dumps(rec, ensure_ascii=False) + "\n")
-                session_excluded += 1
                 total_excluded += 1
-                print(
-                    f"[Excluded {total_excluded} | {idx}/{len(todo)}] {reason} | {title[:30]} ({url})",
-                    flush=True,
-                )
+                print(f"[Excluded {total_excluded} | {idx}/{len(todo)}] {reason} | {title[:30]}", flush=True)
             else:
-                rec = {
-                    "url": url,
-                    "title": title,
-                    "date": date_str,
-                    "content": content,
-                }
+                rec = {"url": url, "title": title, "date": date_str, "content": content}
                 with ARTICLES_PATH.open("a", encoding="utf-8") as af:
                     af.write(json.dumps(rec, ensure_ascii=False) + "\n")
                 session_collected += 1
@@ -360,14 +332,9 @@ def main() -> None:
             if idx % 10 == 0 or idx == len(todo):
                 save_state(len(all_urls), total_collected, total_excluded, url)
         except urllib.error.HTTPError as exc:
-            rec = {
-                "url": url,
-                "reason": f"HTTP_{exc.code}",
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-            }
+            rec = {"url": url, "reason": f"HTTP_{exc.code}", "timestamp": datetime.now(timezone.utc).isoformat()}
             with EXCLUDED_PATH.open("a", encoding="utf-8") as ef:
                 ef.write(json.dumps(rec, ensure_ascii=False) + "\n")
-            session_excluded += 1
             total_excluded += 1
             print(f"[HTTP {exc.code} | {idx}/{len(todo)}] {url}", flush=True)
         except Exception as exc:
@@ -377,10 +344,7 @@ def main() -> None:
             time.sleep(CRAWL_DELAY)
 
     save_state(len(all_urls), total_collected, total_excluded, todo[-1] if todo else "")
-    print(
-        f"[Crawler DONE] total_collected={total_collected}, total_excluded={total_excluded}",
-        flush=True,
-    )
+    print(f"[Crawler DONE] total_collected={total_collected}, total_excluded={total_excluded}", flush=True)
 
 
 if __name__ == "__main__":
