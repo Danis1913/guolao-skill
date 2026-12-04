@@ -62,7 +62,7 @@ jobs:
           git config user.name "guolao-bot[bot]"
           git config user.email "guolao-bot[bot]@users.noreply.github.com"
 
-          git add crawler_state.json SKILL.md rules/ articles_clean.jsonl cases_index.jsonl excluded_log.jsonl master_log.jsonl
+          git add crawler_state.json SKILL.md rules/ articles_*.jsonl article_shards.py cases_index.jsonl excluded_log.jsonl master_log.jsonl
 
           if git diff --cached --quiet; then
             echo "本轮无新增数据或规则变更，跳过提交。"
