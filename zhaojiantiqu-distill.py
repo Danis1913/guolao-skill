@@ -1,3 +1,17 @@
+from astro_filter import is_high_value_astro as _astro_check
+
+def _filter_astro_records(records):
+    kept = []
+    ex_path = Path("excluded_log.jsonl")
+    for r in records:
+        ok, reason = _astro_check(r.get("title", ""), r.get("content", "") or r.get("text", ""))
+        if ok:
+            kept.append(r)
+        else:
+            with ex_path.open("a", encoding="utf-8") as ef:
+                ef.write(json.dumps({"url": r.get("url", ""), "title": r.get("title", ""), "reason": f"astro_filter:{reason}"}, ensure_ascii=False) + "\n")
+    return kept
+
 from contextlib import nullcontext
 from article_shards import get_active_shard, iter_all_lines, list_shards
 import json

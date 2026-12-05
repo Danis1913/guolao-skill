@@ -89,8 +89,8 @@ def bootstrap_existing_corpus() -> Tuple[Set[str], Set[str], Set[str]]:
     content_hashes: Set[str] = set()
     excluded_urls: Set[str] = set()
 
-    if ARTICLES_JSONL.exists():
-        with open(ARTICLES_JSONL, "r", encoding="utf-8") as f:
+    if bool(list_shards()):
+        with nullcontext(iter_all_lines()) as f:
             for line in f:
                 line = line.strip()
                 if not line:
