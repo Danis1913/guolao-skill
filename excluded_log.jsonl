@@ -51,3 +51,10 @@
 {"url": "https://guolaoxing.com/archives/2430483.054850775", "reason": "http_fail_3x", "ts": "2026-12-05T09:56:01.637069+00:00"}
 {"url": "https://guolaoxing.com/archives/2409760.414462385", "reason": "http_fail_3x", "ts": "2026-12-05T09:56:03.533306+00:00"}
 {"url": "https://guolaoxing.com/archives/2442158.0788275455", "reason": "http_fail_3x", "ts": "2026-12-05T09:56:04.717349+00:00"}
+{"url": "https://guolaoxing.com/product/software", "reason": "http_fail_3x", "ts": "2026-12-06T07:15:09.202636+00:00"}
+{"url": "https://guolaoxing.com/forum/topic/8", "reason": "http_fail_3x", "ts": "2026-12-06T07:15:10.004282+00:00"}
+{"url": "https://guolaoxing.com/forum/topic/9", "reason": "http_fail_3x", "ts": "2026-12-06T07:15:10.751927+00:00"}
+{"url": "https://guolaoxing.com/forum/topic/11", "reason": "http_fail_3x", "ts": "2026-12-06T07:15:11.526364+00:00"}
+{"url": "https://guolaoxing.com/forum/topic/12", "reason": "http_fail_3x", "ts": "2026-12-06T07:15:12.422422+00:00"}
+{"url": "https://guolaoxing.com/archives/5420", "reason": "short_or_empty", "ts": "2026-12-06T07:18:55.226832+00:00"}
+{"url": "https://guolaoxing.com/archives/5423", "reason": "short_or_empty", "ts": "2026-12-06T07:18:56.786028+00:00"}
