@@ -7423,3 +7423,4 @@
 {"ts": "2026-12-09T05:53:16.448612+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7761", "status": "ok"}
 {"ts": "2026-12-09T05:53:16.448612+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7760", "status": "ok"}
 {"ts": "2026-12-09T05:53:16.448612+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7759", "status": "ok"}
+{"ts": "2026-12-09T07:32:39.161113+00:00", "stage": "crawl", "inspected": 191, "added": 0, "total_collected": 11529, "queue_remaining": 237}
