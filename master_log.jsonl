@@ -7378,3 +7378,15 @@
 {"ts": "2026-12-09T01:37:42.507816+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7695", "status": "ok"}
 {"ts": "2026-12-09T01:37:42.507816+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7694", "status": "ok"}
 {"ts": "2026-12-09T01:37:46.617359+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7693", "status": "ok"}
+{"ts": "2026-12-09T02:55:01.689595+00:00", "stage": "crawl", "inspected": 245, "added": 11, "total_collected": 11498, "queue_remaining": 233}
+{"ts": "2026-12-09T02:55:03.503280+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7705", "status": "ok"}
+{"ts": "2026-12-09T02:55:03.503280+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7704", "status": "ok"}
+{"ts": "2026-12-09T02:55:03.503280+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7703", "status": "ok"}
+{"ts": "2026-12-09T02:55:03.503280+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7712", "status": "ok"}
+{"ts": "2026-12-09T02:55:03.503280+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7727", "status": "ok"}
+{"ts": "2026-12-09T02:55:03.503280+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7711", "status": "ok"}
+{"ts": "2026-12-09T02:55:03.503280+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7726", "status": "ok"}
+{"ts": "2026-12-09T02:55:03.503280+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7710", "status": "ok"}
+{"ts": "2026-12-09T02:55:08.369104+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7725", "status": "ok"}
+{"ts": "2026-12-09T02:55:08.369104+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7724", "status": "ok"}
+{"ts": "2026-12-09T02:55:08.369104+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7723", "status": "ok"}
