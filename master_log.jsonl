@@ -7390,3 +7390,16 @@
 {"ts": "2026-12-09T02:55:08.369104+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7725", "status": "ok"}
 {"ts": "2026-12-09T02:55:08.369104+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7724", "status": "ok"}
 {"ts": "2026-12-09T02:55:08.369104+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7723", "status": "ok"}
+{"ts": "2026-12-09T04:15:39.975057+00:00", "stage": "crawl", "inspected": 230, "added": 12, "total_collected": 11510, "queue_remaining": 235}
+{"ts": "2026-12-09T04:15:41.634024+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7722", "status": "ok"}
+{"ts": "2026-12-09T04:15:41.634024+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7721", "status": "ok"}
+{"ts": "2026-12-09T04:15:41.634024+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7720", "status": "ok"}
+{"ts": "2026-12-09T04:15:41.634024+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7719", "status": "ok"}
+{"ts": "2026-12-09T04:15:41.634024+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7734", "status": "ok"}
+{"ts": "2026-12-09T04:15:41.634024+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7733", "status": "ok"}
+{"ts": "2026-12-09T04:15:41.634024+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7732", "status": "ok"}
+{"ts": "2026-12-09T04:15:41.634024+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7747", "status": "ok"}
+{"ts": "2026-12-09T04:15:45.248651+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7731", "status": "ok"}
+{"ts": "2026-12-09T04:15:45.248651+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7746", "status": "ok"}
+{"ts": "2026-12-09T04:15:45.248651+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7730", "status": "ok"}
+{"ts": "2026-12-09T04:15:45.248651+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/7745", "status": "ok"}
