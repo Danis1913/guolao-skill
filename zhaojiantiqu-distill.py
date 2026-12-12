@@ -323,6 +323,7 @@ def main() -> None:
     client = genai.Client(api_key=GEMINI_API_KEY) if target_pool else None
     processed, new_a, new_b = 0, [], []
 
+    rl_hits = 0
     for i in range(0, len(target_pool), BATCH_SIZE):
         if time.time() - start_ts > TIME_BUDGET_SEC:
             print("[Distill] 达到时间预算上限，安全保存当前进度。")
@@ -351,11 +352,17 @@ def main() -> None:
             state.update({"distilled_urls": sorted(distilled_urls), "total_distilled": len(distilled_urls), "distill_fail_counts": fail_counts})
             atomic_write_json(STATE_FILE, state)
             print(f"[Distill] 批次完成 (+{len(batch)} 篇) -> 累计已蒸馏 {len(distilled_urls)} 篇。")
-            time.sleep(2.5)
+            rl_hits = 0
+            time.sleep(4.0)
         except errors.APIError as e:
             if getattr(e, "code", None) == 429:
-                print("[Distill] 触发 Gemini 429 限流，已安全保存进度，下个周期自动续跑。")
-                break
+                rl_hits += 1
+                print(f"[Distill] 触发 Gemini 429 限流 ({rl_hits}/3): {e}")
+                if rl_hits >= 3:
+                    print("[Distill] 连续 3 次 429，安全保存退出，下个周期续跑。")
+                    break
+                time.sleep(65)
+                continue
             for art in batch:
                 u = norm_url(art["url"])
                 fail_counts[u] = fail_counts.get(u, 0) + 1

@@ -26,6 +26,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 1
 
       - name: Set up Python 3.11
@@ -75,6 +76,7 @@ jobs:
 
           for i in 1 2 3; do
             git pull --rebase --autostash origin main && git push origin main && exit 0
+            git rebase --abort 2>/dev/null || true
             echo "推送冲突，第 ${i} 次重试..."
             sleep 5
           done
