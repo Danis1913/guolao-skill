@@ -20,7 +20,7 @@ concurrency:
 jobs:
   crawl-and-distill:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
 
     steps:
       - name: Checkout repository
@@ -41,8 +41,8 @@ jobs:
       - name: Run incremental crawler
         env:
           TARGET_BASE_URL: "https://guolaoxing.com"
-          MAX_CRAWL_PER_RUN: "300"
-          CRAWL_TIME_BUDGET_SEC: "600"
+          MAX_CRAWL_PER_RUN: "800"
+          CRAWL_TIME_BUDGET_SEC: "420"
         run: |
           python zhaojiantiqu.py
 
@@ -50,9 +50,9 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: "gemini-3.5-flash-lite"
-          MAX_DISTILL_ARTICLES: "280"
-          BATCH_SIZE: "8"
-          DISTILL_TIME_BUDGET_SEC: "900"
+          MAX_DISTILL_ARTICLES: "800"
+          BATCH_SIZE: "12"
+          DISTILL_TIME_BUDGET_SEC: "1100"
           FORCE_COMPILE: ${{ github.event.inputs.force_compile || 'false' }}
         run: |
           python zhaojiantiqu-distill.py

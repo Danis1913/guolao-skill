@@ -145,7 +145,7 @@ def load_state() -> dict:
 
 def fetch_text(session: requests.Session, url: str) -> Optional[str]:
     try:
-        resp = session.get(url, headers=HEADERS, timeout=20)
+        resp = session.get(url, headers=HEADERS, timeout=10)
         if resp.status_code != 200:
             return None
         resp.encoding = resp.apparent_encoding or "utf-8"
@@ -159,7 +159,7 @@ def discover_sitemap_urls(session: requests.Session) -> List[str]:
     visited_maps: Set[str] = set()
     map_queue = [BASE_URL + "/sitemap.xml", BASE_URL + "/sitemap_index.xml"]
 
-    while map_queue and len(visited_maps) < 15:
+    while map_queue and len(visited_maps) < 200:
         sm_url = map_queue.pop(0)
         if sm_url in visited_maps:
             continue
@@ -282,12 +282,18 @@ def main() -> None:
     inspected = 0
     added = 0
 
+    def _pop_best_url(q):
+        for i, _u in enumerate(q):
+            if isinstance(_u, str) and "/category/" not in _u and "/page/" not in _u:
+                del q[i]
+                return _u
+        return q.popleft() if hasattr(q, "popleft") else q.pop(0)
     while pending and inspected < MAX_CRAWL_PER_RUN:
         if time.time() - start_ts > TIME_BUDGET_SEC:
             print("[Crawler] 达到时间预算上限，安全保存退出。")
             break
 
-        url = pending.pop(0)
+        url = _pop_best_url(pending)
         seen_queue.discard(url)
         if url in collected_urls or url in excluded_urls:
             continue
@@ -337,7 +343,7 @@ def main() -> None:
             })
             atomic_write_json(STATE_FILE, state)
 
-        time.sleep(random.uniform(0.7, 1.5))
+        time.sleep(random.uniform(0.05, 0.15))
 
     now_iso = datetime.now(timezone.utc).isoformat()
     state.update({

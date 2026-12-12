@@ -258,22 +258,28 @@ def sync_skill_status(distilled_count: int, track_a_count: int, track_b_count: i
 
 
 def load_pending_articles(distilled_urls: Set[str], fail_counts: Dict[str, int]) -> List[dict]:
-    if not ARTICLES_JSONL.exists():
+    files = sorted(ARTICLES_JSONL.parent.glob("articles_*.jsonl"))
+    if ARTICLES_JSONL.exists() and ARTICLES_JSONL not in files:
+        files.append(ARTICLES_JSONL)
+    if not files:
         return []
     pending: List[dict] = []
-    with open(ARTICLES_JSONL, "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                art = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            u = norm_url(art.get("url", ""))
-            if not u or u in distilled_urls or fail_counts.get(u, 0) >= 3:
-                continue
-            pending.append(art)
+    seen_urls: Set[str] = set()
+    for fp in files:
+        with open(fp, "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    art = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                u = norm_url(art.get("url", ""))
+                if not u or u in seen_urls or u in distilled_urls or fail_counts.get(u, 0) >= 3:
+                    continue
+                seen_urls.add(u)
+                pending.append(art)
     return pending
 
 
