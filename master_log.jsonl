@@ -12383,3 +12383,4 @@
 {"ts": "2026-12-13T14:55:18.834847+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9026", "status": "ok"}
 {"ts": "2026-12-13T14:55:18.834847+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9010", "status": "ok"}
 {"ts": "2026-12-13T14:55:18.834847+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9025", "status": "ok"}
+{"ts": "2026-12-13T15:58:16.845230+00:00", "stage": "crawl", "inspected": 464, "added": 0, "total_collected": 13588, "queue_remaining": 357}
