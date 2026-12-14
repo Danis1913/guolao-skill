@@ -12569,3 +12569,18 @@
 {"ts": "2026-12-14T00:04:18.969880+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72895", "status": "ok"}
 {"ts": "2026-12-14T00:04:18.969880+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72894", "status": "ok"}
 {"ts": "2026-12-14T00:04:18.969880+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72893", "status": "ok"}
+{"ts": "2026-12-14T01:40:52.817260+00:00", "stage": "crawl", "inspected": 191, "added": 0, "total_collected": 13780, "queue_remaining": 364}
+{"ts": "2026-12-14T01:40:57.293039+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72786", "status": "ok"}
+{"ts": "2026-12-14T01:40:57.293039+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72770", "status": "ok"}
+{"ts": "2026-12-14T01:40:57.293039+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72785", "status": "ok"}
+{"ts": "2026-12-14T01:40:57.293039+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72784", "status": "ok"}
+{"ts": "2026-12-14T01:40:57.293039+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72783", "status": "ok"}
+{"ts": "2026-12-14T01:40:57.293039+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9084", "status": "ok"}
+{"ts": "2026-12-14T01:40:57.293039+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9083", "status": "ok"}
+{"ts": "2026-12-14T01:40:57.293039+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9082", "status": "ok"}
+{"ts": "2026-12-14T01:40:57.293039+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9081", "status": "ok"}
+{"ts": "2026-12-14T01:40:57.293039+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9080", "status": "ok"}
+{"ts": "2026-12-14T01:40:57.293039+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9079", "status": "ok"}
+{"ts": "2026-12-14T01:40:57.293039+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9106", "status": "ok"}
+{"ts": "2026-12-14T01:41:02.667329+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/8972", "status": "ok"}
+{"ts": "2026-12-14T01:41:02.667329+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/8987", "status": "ok"}
