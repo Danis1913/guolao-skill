@@ -13014,3 +13014,16 @@
 {"ts": "2026-12-15T05:21:33.645783+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9210", "status": "ok"}
 {"ts": "2026-12-15T05:21:33.645783+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9225", "status": "ok"}
 {"ts": "2026-12-15T05:21:33.645783+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72651", "status": "ok"}
+{"ts": "2026-12-15T07:10:17.806960+00:00", "stage": "crawl", "inspected": 266, "added": 0, "total_collected": 14206, "queue_remaining": 384}
+{"ts": "2026-12-15T07:10:20.067950+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72544", "status": "ok"}
+{"ts": "2026-12-15T07:10:20.067950+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72543", "status": "ok"}
+{"ts": "2026-12-15T07:10:20.067950+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72542", "status": "ok"}
+{"ts": "2026-12-15T07:10:20.067950+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72541", "status": "ok"}
+{"ts": "2026-12-15T07:10:20.067950+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9318", "status": "ok"}
+{"ts": "2026-12-15T07:10:20.067950+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9317", "status": "ok"}
+{"ts": "2026-12-15T07:10:20.067950+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9316", "status": "ok"}
+{"ts": "2026-12-15T07:10:20.067950+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9315", "status": "ok"}
+{"ts": "2026-12-15T07:10:20.067950+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9314", "status": "ok"}
+{"ts": "2026-12-15T07:10:20.067950+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9313", "status": "ok"}
+{"ts": "2026-12-15T07:10:20.067950+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9312", "status": "ok"}
+{"ts": "2026-12-15T07:10:20.067950+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9327", "status": "ok"}
