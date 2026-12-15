@@ -20,7 +20,7 @@ concurrency:
 jobs:
   crawl-and-distill:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -39,41 +39,60 @@ jobs:
         run: |
           pip install -r requirements.txt
 
-      - name: Run incremental crawler
+      - name: Run 2-round crawl & distill with validated single sync
         env:
           TARGET_BASE_URL: "https://guolaoxing.com"
           MAX_CRAWL_PER_RUN: "800"
           CRAWL_TIME_BUDGET_SEC: "420"
-        run: |
-          python zhaojiantiqu.py
-
-      - name: Run dual-track Gemini distillation
-        env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: "gemini-3.5-flash-lite"
           MAX_DISTILL_ARTICLES: "800"
           BATCH_SIZE: "12"
           DISTILL_TIME_BUDGET_SEC: "1100"
-          FORCE_COMPILE: ${{ github.event.inputs.force_compile || 'false' }}
+          INPUT_FORCE_COMPILE: ${{ github.event.inputs.force_compile || 'false' }}
         run: |
-          python zhaojiantiqu-distill.py
+          START_TS=$(date +%s)
 
-      - name: Atomic commit and push state
-        run: |
+          for ROUND in 1 2; do
+            ELAPSED=$(( $(date +%s) - START_TS ))
+            if [ "${ELAPSED}" -gt 900 ]; then
+              echo "⏱️ 已耗时 ${ELAPSED}s（超过 15 分钟安全阈值），跳过第 ${ROUND} 轮并直接进入统一提交。"
+              break
+            fi
+
+            echo "=================================================="
+            echo "🕷️ [Round ${ROUND}/2] $(date -u '+%Y-%m-%d %H:%M:%S UTC') 启动增量抓取..."
+            python zhaojiantiqu.py || echo "⚠️ 第 ${ROUND} 轮抓取非零退出，继续执行蒸馏..."
+
+            if [ "${ROUND}" -eq 1 ]; then
+              ROUND_FORCE_COMPILE="${INPUT_FORCE_COMPILE}"
+            else
+              ROUND_FORCE_COMPILE="false"
+            fi
+
+            echo "🧠 [Round ${ROUND}/2] 启动双轨 Gemini 蒸馏..."
+            FORCE_COMPILE="${ROUND_FORCE_COMPILE}" python zhaojiantiqu-distill.py || echo "⚠️ 第 ${ROUND} 轮蒸馏非零退出..."
+
+            if [ "${ROUND}" -lt 2 ]; then
+              echo "⏳ 冷却 30 秒后进入第 2 轮..."
+              sleep 30
+            fi
+          done
+
+          echo "=================================================="
+          echo "🔍 校验 crawler_state.json 完整性..."
+          python -c 'import json; s=json.load(open("crawler_state.json",encoding="utf-8")); assert isinstance(s, dict) and "total_collected" in s, "状态文件结构异常"'
+
+          echo "📦 统一提交并推送 2 轮累计增量..."
           git config user.name "guolao-bot[bot]"
           git config user.email "guolao-bot[bot]@users.noreply.github.com"
-
           git add crawler_state.json SKILL.md rules/ articles_*.jsonl article_shards.py cases_index.jsonl excluded_log.jsonl master_log.jsonl
-
           if git diff --cached --quiet; then
             echo "本轮无新增数据或规则变更，跳过提交。"
             exit 0
           fi
-
           SUMMARY=$(python -c 'import json; s=json.load(open("crawler_state.json",encoding="utf-8")); print("collected=%s distilled=%s A=%s B=%s queue=%s" % (s.get("total_collected",0), s.get("total_distilled",0), s.get("track_a_rules",0), s.get("track_b_rules",0), len(s.get("pending_urls",[]))))')
-
           git commit -m "chore(distill): auto-sync [${SUMMARY}]"
-
           for i in 1 2 3; do
             git pull --rebase --autostash origin main && git push origin main && exit 0
             git rebase --abort 2>/dev/null || true
