@@ -12957,3 +12957,16 @@
 {"ts": "2026-12-15T01:53:42.710404+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9321", "status": "ok"}
 {"ts": "2026-12-15T01:53:42.710404+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9320", "status": "ok"}
 {"ts": "2026-12-15T01:53:42.710404+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9319", "status": "ok"}
+{"ts": "2026-12-15T03:30:38.362256+00:00", "stage": "crawl", "inspected": 202, "added": 0, "total_collected": 14151, "queue_remaining": 382}
+{"ts": "2026-12-15T03:30:45.391405+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72538", "status": "ok"}
+{"ts": "2026-12-15T03:30:45.391405+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72537", "status": "ok"}
+{"ts": "2026-12-15T03:30:45.391405+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72536", "status": "ok"}
+{"ts": "2026-12-15T03:30:45.391405+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72535", "status": "ok"}
+{"ts": "2026-12-15T03:30:45.391405+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72534", "status": "ok"}
+{"ts": "2026-12-15T03:30:45.391405+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72533", "status": "ok"}
+{"ts": "2026-12-15T03:30:45.391405+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72532", "status": "ok"}
+{"ts": "2026-12-15T03:30:45.391405+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72547", "status": "ok"}
+{"ts": "2026-12-15T03:30:45.391405+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72531", "status": "ok"}
+{"ts": "2026-12-15T03:30:45.391405+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72562", "status": "ok"}
+{"ts": "2026-12-15T03:30:45.391405+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/72561", "status": "ok"}
+{"ts": "2026-12-15T03:30:45.391405+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/9304", "status": "ok"}
