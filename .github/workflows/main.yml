@@ -1,0 +1,86 @@
+name: One-Time Split Articles Shards
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Split articles_clean.jsonl into safe shards
+        run: |
+          python3 - <<'EOF'
+          import re
+          from pathlib import Path
+
+          src = Path("articles_clean.jsonl")
+          if not src.exists() or src.stat().st_size == 0:
+              print("articles_clean.jsonl is missing or already empty. Nothing to do.")
+              raise SystemExit(0)
+
+          # 自动接续现有 articles_001.jsonl ~ articles_003.jsonl 之后的编号
+          existing_nums = []
+          for p in Path(".").glob("articles_*.jsonl"):
+              m = re.fullmatch(r"articles_(\d+)\.jsonl", p.name)
+              if m:
+                  existing_nums.append(int(m.group(1)))
+          shard_idx = max(existing_nums, default=0) + 1
+
+          max_bytes = 38 * 1024 * 1024  # 38 MB 安全上限
+          max_lines = 4000
+
+          cur_lines = 0
+          cur_bytes = 0
+          total_lines = 0
+          created = []
+          out_f = None
+
+          with src.open("r", encoding="utf-8", errors="ignore") as f:
+              for line in f:
+                  if not line.strip():
+                      continue
+                  raw = line if line.endswith("\n") else line + "\n"
+                  b_len = len(raw.encode("utf-8"))
+                  if out_f is None or cur_lines >= max_lines or (cur_bytes + b_len) > max_bytes:
+                      if out_f:
+                          out_f.close()
+                      target = Path(f"articles_{shard_idx:03d}.jsonl")
+                      shard_idx += 1
+                      out_f = target.open("w", encoding="utf-8")
+                      created.append(target)
+                      cur_lines = 0
+                      cur_bytes = 0
+                  out_f.write(raw)
+                  cur_lines += 1
+                  cur_bytes += b_len
+                  total_lines += 1
+
+          if out_f:
+              out_f.close()
+
+          # 清空原文件而非删除，确保现有爬虫脚本在未改动前仍可正常追加运行
+          src.write_text("", encoding="utf-8")
+
+          print(f"Split complete: {total_lines} records -> {len(created)} shards.")
+          for p in created:
+              print(f"  {p.name}: {p.stat().st_size / (1024 * 1024):.2f} MB")
+          EOF
+
+      - name: Verify file sizes and commit
+        run: |
+          git config user.name "guolao-bot[bot]"
+          git config user.email "guolao-bot@users.noreply.github.com"
+          git add articles_*.jsonl
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "chore: split oversized articles_clean.jsonl into numbered shards"
+          git push origin main
+          
