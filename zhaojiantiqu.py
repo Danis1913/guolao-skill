@@ -347,7 +347,7 @@ def main() -> None:
                             {"url": url, "reason": "duplicate_content", "ts": datetime.now(timezone.utc).isoformat()},
                         )
                     else:
-                        append_jsonl(ARTICLES_JSONL, article)
+                        append_jsonl(get_active_shard(), article)
                         collected_urls.add(url)
                         content_hashes.add(c_hash)
                         added += 1
