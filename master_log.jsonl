@@ -22288,3 +22288,5 @@
 {"ts": "2026-12-21T15:09:20.454152+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/14477", "status": "ok", "model": "gemini-3.5-flash-lite"}
 {"ts": "2026-12-21T15:09:20.454152+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/14473", "status": "ok", "model": "gemini-3.5-flash-lite"}
 {"ts": "2026-12-21T15:17:03.693300+00:00", "stage": "crawl", "inspected": 276, "added": 252, "total_collected": 15775, "queue_remaining": 415}
+{"ts": "2026-12-21T16:01:48.669316+00:00", "stage": "crawl", "inspected": 282, "added": 265, "total_collected": 16040, "queue_remaining": 397}
+{"ts": "2026-12-21T16:09:24.455781+00:00", "stage": "crawl", "inspected": 276, "added": 258, "total_collected": 16298, "queue_remaining": 414}
