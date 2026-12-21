@@ -22290,3 +22290,5 @@
 {"ts": "2026-12-21T15:17:03.693300+00:00", "stage": "crawl", "inspected": 276, "added": 252, "total_collected": 15775, "queue_remaining": 415}
 {"ts": "2026-12-21T16:01:48.669316+00:00", "stage": "crawl", "inspected": 282, "added": 265, "total_collected": 16040, "queue_remaining": 397}
 {"ts": "2026-12-21T16:09:24.455781+00:00", "stage": "crawl", "inspected": 276, "added": 258, "total_collected": 16298, "queue_remaining": 414}
+{"ts": "2026-12-21T16:50:27.180339+00:00", "stage": "crawl", "inspected": 348, "added": 329, "total_collected": 16627, "queue_remaining": 389}
+{"ts": "2026-12-21T16:58:08.645583+00:00", "stage": "crawl", "inspected": 408, "added": 384, "total_collected": 17011, "queue_remaining": 407}
