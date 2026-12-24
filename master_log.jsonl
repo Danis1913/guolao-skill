@@ -25886,3 +25886,46 @@
 {"ts": "2026-12-24T06:38:15.197757+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16640", "status": "ok", "model": "gemini-3.5-flash-lite"}
 {"ts": "2026-12-24T06:38:15.197757+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16639", "status": "ok", "model": "gemini-3.5-flash-lite"}
 {"ts": "2026-12-24T06:45:50.706146+00:00", "stage": "crawl", "inspected": 234, "added": 22, "total_collected": 26246, "queue_remaining": 421}
+{"ts": "2026-12-24T07:55:39.556636+00:00", "stage": "crawl", "inspected": 426, "added": 14, "total_collected": 26260, "queue_remaining": 435}
+{"ts": "2026-12-24T07:55:44.730813+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65200", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:44.730813+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65198", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:44.730813+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65197", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:44.730813+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65199", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:44.730813+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65196", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:44.730813+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65195", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:44.730813+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65193", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:44.730813+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65194", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:44.730813+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65192", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:44.730813+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65223", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:44.730813+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65221", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:44.730813+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65222", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:58.294225+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16631", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:58.294225+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16655", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:58.294225+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16653", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:58.294225+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16654", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:58.294225+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16652", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:58.294225+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16667", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:58.294225+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16651", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:58.294225+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16666", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:58.294225+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16650", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:58.294225+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16665", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:58.294225+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65172", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:55:58.294225+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65174", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:56:03.686312+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65173", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:56:03.686312+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65171", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:56:03.686312+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65187", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:56:03.686312+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65186", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:56:03.686312+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65170", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:56:03.686312+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/65185", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:56:03.686312+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16678", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:56:03.686312+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16664", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:56:03.686312+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16663", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:56:03.686312+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16676", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:56:03.686312+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16677", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T07:56:03.686312+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16675", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T08:03:37.377378+00:00", "stage": "crawl", "inspected": 366, "added": 5, "total_collected": 26265, "queue_remaining": 421}
+{"ts": "2026-12-24T08:03:41.851670+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16672", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T08:03:41.851670+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16687", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T08:03:41.851670+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16671", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T08:03:41.851670+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16674", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-24T08:03:41.851670+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/16673", "status": "ok", "model": "gemini-3.5-flash-lite"}
