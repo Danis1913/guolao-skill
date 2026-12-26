@@ -28937,3 +28937,26 @@
 {"ts": "2026-12-26T01:19:28.156474+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/63651", "status": "ok", "model": "gemini-3.5-flash-lite"}
 {"ts": "2026-12-26T01:19:28.156474+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/63667", "status": "ok", "model": "gemini-3.5-flash-lite"}
 {"ts": "2026-12-26T01:19:28.156474+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/63646", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:47.830483+00:00", "stage": "crawl", "inspected": 336, "added": 17, "total_collected": 29303, "queue_remaining": 378}
+{"ts": "2026-12-26T02:07:52.749638+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18190", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:52.749638+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18206", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:52.749638+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18205", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:52.749638+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18204", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:52.749638+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18203", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:52.749638+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18202", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:52.749638+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18199", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:52.749638+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18201", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:52.749638+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18200", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:52.749638+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18212", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:52.749638+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18214", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:52.749638+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18213", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:59.791583+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18211", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:59.791583+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18227", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:59.791583+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18226", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:59.791583+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18210", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:07:59.791583+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/18225", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:15:35.372837+00:00", "stage": "crawl", "inspected": 354, "added": 16, "total_collected": 29319, "queue_remaining": 365}
+{"ts": "2026-12-26T02:15:45.007736+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/63612", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:15:45.007736+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/63611", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:15:45.007736+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/63627", "status": "ok", "model": "gemini-3.5-flash-lite"}
+{"ts": "2026-12-26T02:15:45.007736+00:00", "stage": "distill", "url": "https://guolaoxing.com/archives/63613", "status": "ok", "model": "gemini-3.5-flash-lite"}
